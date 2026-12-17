@@ -671,7 +671,12 @@ let allCases = [], activeFilter = 'all';
 const PAGE_SIZE = 10;
 let visibleCount = PAGE_SIZE;
 const FILTER_ALIAS = { '이혼': '가사' };   // 노션 분류가 '이혼'이어도 '가사' 필터에 포함
-const catOf = c => FILTER_ALIAS[c.category] || c.category;
+const getCategories = prop => {
+  if (prop?.multi_select) return prop.multi_select.map(o => o.name);
+  if (prop?.select?.name) return [prop.select.name];
+  return [];
+};
+const matchesFilter = c => c.categories.some(t => (FILTER_ALIAS[t] || t) === activeFilter);
 
 async function fetchCases() {
   try {
@@ -680,8 +685,8 @@ async function fetchCases() {
     const data = await res.json();
     allCases = (data.results || []).map(page => {
       const p = page.properties;
-      return { id: page.id, title: p[COL.TITLE]?.title?.[0]?.plain_text||'', category: p[COL.CATEGORY]?.select?.name||'', date: p[COL.DATE]?.date?.start||'', summary: p[COL.SUMMARY]?.rich_text?.[0]?.plain_text||'', result: p[COL.RESULT]?.rich_text?.[0]?.plain_text||'' };
-    }).filter(c => c.title);
+      return { id: page.id, title: p[COL.TITLE]?.title?.[0]?.plain_text||'', categories: getCategories(p[COL.CATEGORY]), date: p[COL.DATE]?.date?.start||'', summary: p[COL.SUMMARY]?.rich_text?.[0]?.plain_text||'', result: p[COL.RESULT]?.rich_text?.[0]?.plain_text||'' };
+    }).map(c => ({ ...c, category: c.categories.join(' · ') })).filter(c => c.title);
     renderCases(allCases);
   } catch(e) {
     allCases = [];
@@ -694,7 +699,7 @@ function formatDate(s) { if(!s) return ''; const [y,m]=s.split('-'); return y+'.
 
 function renderCases(cases) {
   const grid = document.getElementById('casesGrid');
-  const list = activeFilter==='all' ? cases : cases.filter(c=>catOf(c)===activeFilter);
+  const list = activeFilter==='all' ? cases : cases.filter(matchesFilter);
   if(!list.length) { grid.innerHTML='<div class="cases-empty">해당 분야의 사례가 없습니다.</div>'; return; }
   const rest = list.length - visibleCount;
   grid.innerHTML = list.slice(0, visibleCount).map(c=>`
