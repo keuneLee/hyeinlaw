@@ -1,0 +1,427 @@
+// hyeinlaw.com 빌드 스크립트
+// - 노션 승소사례 DB를 읽어 사례별 개별 페이지(/cases/…/)를 미리 만든다 (검색엔진·AI가 읽을 수 있게)
+// - 홈(index.html)의 승소사례 목록을 HTML에 미리 넣는다
+// - sitemap.xml을 자동으로 만든다
+// 실행: node scripts/build.mjs  (Netlify가 배포할 때 자동 실행)
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+const ROOT = process.cwd();
+const OUT = path.join(ROOT, 'dist');
+const SITE = 'https://hyeinlaw.com';
+const NOTION_DB_ID = '3c3033e5a59780d9841bfd8a6f57fc75';
+const NOTION_VERSION = '2022-06-28';
+const KEY = process.env.NOTION_API_KEY;
+const CONTEXT = process.env.CONTEXT || 'local';        // Netlify: production / deploy-preview / branch-deploy
+const MOCK = process.env.NOTION_MOCK;                  // 로컬 테스트용 JSON 경로
+const STATIC_EXT = new Set(['.html', '.xml', '.txt', '.jpg', '.jpeg', '.png', '.webp', '.svg', '.ico']);
+const SKIP_FILES = new Set(['README.md']);
+
+const KAKAO = 'https://pf.kakao.com/_xbGxbxgn/chat';
+const NAVER_BOOKING = 'https://booking.naver.com/booking/6/bizes/1549404';
+const TEL = '01074196670';
+const CHANNELS = [
+  ['네이버 블로그', 'https://blog.naver.com/zplateead43'],
+  ['유튜브', 'https://www.youtube.com/@hyeinlaw'],
+  ['인스타그램', 'https://www.instagram.com/kangmul_lawyer_lee'],
+  ['네이버 플레이스', 'https://naver.me/FBeZzbwI'],
+  ['법률사무소 강물', 'https://kangmul.co.kr/lawyer/%EC%9D%B4%ED%98%9C%EC%9D%B8'],
+];
+
+/* ---------- 공통 유틸 ---------- */
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const nid = (id) => String(id || '').replace(/-/g, '').toLowerCase();
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const formatDate = (s) => { if (!s) return ''; const [y, m] = s.split('-'); return `${y}.${m || ''}`; };
+const formatDateLong = (s) => { if (!s) return ''; const [y, m, d] = s.split('-'); return `${y}년 ${Number(m)}월${d ? ` ${Number(d)}일` : ''}`; };
+const jsonForScript = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
+const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+async function notion(url, options = {}, attempt = 0) {
+  const res = await fetch(url, {
+    ...options,
+    headers: { Authorization: `Bearer ${KEY}`, 'Notion-Version': NOTION_VERSION, 'Content-Type': 'application/json' },
+  });
+  if (res.status === 429 && attempt < 5) {
+    await sleep((Number(res.headers.get('retry-after')) || 1) * 1000);
+    return notion(url, options, attempt + 1);
+  }
+  if (!res.ok) throw new Error(`Notion ${res.status} ${url}`);
+  return res.json();
+}
+
+/* ---------- 노션 데이터 ---------- */
+async function loadCasesFromNotion() {
+  const pages = [];
+  let cursor;
+  do {
+    const data = await notion(`https://api.notion.com/v1/databases/${NOTION_DB_ID}/query`, {
+      method: 'POST',
+      body: JSON.stringify({
+        filter: { property: '공개여부', checkbox: { equals: true } },
+        sorts: [{ property: '날짜', direction: 'descending' }],
+        page_size: 100,
+        ...(cursor ? { start_cursor: cursor } : {}),
+      }),
+    });
+    pages.push(...data.results);
+    cursor = data.has_more ? data.next_cursor : undefined;
+  } while (cursor);
+
+  const cases = pages.map(pageToCase).filter((c) => c.title);
+  // 본문 블록 (동시에 3개씩)
+  for (let i = 0; i < cases.length; i += 3) {
+    await Promise.all(cases.slice(i, i + 3).map(async (c) => { c.blocks = await loadBlocks(c.id); }));
+  }
+  return cases;
+}
+
+async function loadBlocks(pageId) {
+  const blocks = [];
+  let cursor;
+  do {
+    const qs = `page_size=100${cursor ? `&start_cursor=${cursor}` : ''}`;
+    const data = await notion(`https://api.notion.com/v1/blocks/${pageId}/children?${qs}`, { method: 'GET' });
+    blocks.push(...data.results);
+    cursor = data.has_more ? data.next_cursor : undefined;
+  } while (cursor);
+  return blocks;
+}
+
+function pageToCase(page) {
+  const p = page.properties || {};
+  const plain = (arr) => (arr || []).map((t) => t.plain_text).join('');
+  const cat = p['분야'];
+  const categories = cat?.multi_select ? cat.multi_select.map((o) => o.name) : cat?.select?.name ? [cat.select.name] : [];
+  return {
+    id: page.id,
+    title: plain(p['사건명']?.title).trim(),
+    categories,
+    category: categories.join(' · '),
+    date: p['날짜']?.date?.start || '',
+    summary: plain(p['요약']?.rich_text).trim(),
+    result: plain(p['결과']?.rich_text).trim(),
+    lastEdited: page.last_edited_time || '',
+  };
+}
+
+/* ---------- 본문 렌더링 ---------- */
+function richText(arr) {
+  return (arr || []).map((t) => {
+    let s = esc(t.plain_text);
+    const a = t.annotations || {};
+    if (a.bold) s = `<strong>${s}</strong>`;
+    if (a.italic) s = `<em>${s}</em>`;
+    if (a.underline) s = `<u>${s}</u>`;
+    if (a.strikethrough) s = `<s>${s}</s>`;
+    if (a.code) s = `<code>${s}</code>`;
+    if (t.href) s = `<a href="${esc(t.href)}" target="_blank" rel="noopener">${s}</a>`;
+    return s;
+  }).join('');
+}
+
+async function downloadImage(url, dir, n) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(res.status);
+    const type = res.headers.get('content-type') || '';
+    const ext = type.includes('png') ? 'png' : type.includes('webp') ? 'webp' : type.includes('gif') ? 'gif' : 'jpg';
+    const name = `img-${n}.${ext}`;
+    await fs.writeFile(path.join(dir, name), Buffer.from(await res.arrayBuffer()));
+    return name;
+  } catch (e) {
+    console.warn(`  ! 이미지 다운로드 실패 (${e.message}) — 원본 주소 사용`);
+    return null;
+  }
+}
+
+async function renderBlocks(c, dir) {
+  const out = [];
+  let img = 0;
+  for (const b of c.blocks || []) {
+    if (b.type === 'image') {
+      img += 1;
+      const src = b.image.type === 'external' ? b.image.external.url : b.image.file.url;
+      // 노션 업로드 이미지는 주소가 1시간 뒤 만료되므로 빌드 때 내려받아 함께 배포
+      const local = b.image.type === 'file' ? await downloadImage(src, dir, img) : null;
+      const alt = `${c.title} 관련 자료${img > 1 ? ` ${img}` : ''}`;
+      out.push(`<figure><img src="${esc(local || src)}" alt="${esc(alt)}" loading="lazy"></figure>`);
+      continue;
+    }
+    const rt = b[b.type]?.rich_text;
+    if (!rt) continue;
+    const html = richText(rt);
+    if (!html.trim()) continue;
+    switch (b.type) {
+      case 'heading_1': out.push(`<h2>${html}</h2>`); break;
+      case 'heading_2': out.push(`<h3>${html}</h3>`); break;
+      case 'heading_3': out.push(`<h4>${html}</h4>`); break;
+      case 'bulleted_list_item': out.push(`<p class="li">· ${html}</p>`); break;
+      case 'numbered_list_item': out.push(`<p class="li">${html}</p>`); break;
+      case 'quote': out.push(`<blockquote>${html}</blockquote>`); break;
+      case 'callout': out.push(`<div class="callout">${html}</div>`); break;
+      default: out.push(`<p>${html}</p>`);
+    }
+  }
+  return out.join('\n      ');
+}
+
+/* ---------- 페이지 템플릿 ---------- */
+const CASE_CSS = `
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#1A1A1A;--muted:#6B6B66;--faint:#9A9A95;--rule:rgba(26,26,26,.12);--bg:#F5F3EE;--accent:#2B4C7E;--accent-light:#EBF0F8;--gold:#C9A84C}
+body{font-family:'Noto Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:var(--ink);background:#fff;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.top{position:sticky;top:0;z-index:50;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 32px;background:rgba(255,255,255,.97);border-bottom:1px solid var(--rule)}
+.top img{height:24px;display:block}
+.top-cta{font-size:13px;font-weight:500;color:#fff;background:var(--accent);padding:9px 18px;border-radius:2px;text-decoration:none}
+main{max-width:760px;margin:0 auto;padding:40px 24px 80px}
+.crumb{font-size:12px;color:var(--faint);margin-bottom:28px}
+.crumb a{text-decoration:none}.crumb a:hover{color:var(--accent)}
+.tag{display:inline-block;font-size:12px;color:var(--accent);background:var(--accent-light);padding:5px 14px;border-radius:2px;margin-bottom:16px}
+h1{font-family:'Noto Serif KR',serif;font-size:30px;font-weight:700;line-height:1.4;word-break:keep-all;margin-bottom:10px}
+.date{font-size:13px;color:var(--faint);margin-bottom:32px}
+.result{background:var(--bg);border-left:3px solid var(--gold);padding:18px 22px;font-size:15px;line-height:1.8;margin-bottom:28px}
+.result b{color:var(--accent)}
+.summary{font-size:16px;line-height:1.9;color:var(--muted);margin-bottom:36px;word-break:keep-all}
+.body{font-size:15px;line-height:1.9;color:#444;word-break:keep-all}
+.body p{margin-bottom:12px}.body p.li{padding-left:16px;margin-bottom:6px}
+.body h2{font-size:20px;margin:28px 0 8px}.body h3{font-size:17px;margin:24px 0 8px}.body h4{font-size:15px;margin:20px 0 8px}
+.body blockquote{border-left:3px solid var(--gold);padding:10px 16px;margin:16px 0;color:#666}
+.body .callout{background:var(--bg);padding:14px 18px;margin:16px 0;border-radius:4px}
+.body figure{margin:0 0 16px}.body img{width:100%;display:block;border-radius:4px}
+.body a{color:var(--accent)}
+.body code{background:#f4f4f4;padding:2px 6px;border-radius:3px;font-size:13px}
+.cta{margin-top:56px;padding:32px 24px;background:var(--bg);border-radius:4px;text-align:center}
+.cta p{font-size:17px;font-weight:500;margin-bottom:6px}.cta small{display:block;font-size:13px;color:var(--muted);margin-bottom:20px}
+.cta-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;font-size:14px;font-weight:500;padding:13px 24px;border-radius:2px;text-decoration:none}
+.btn-kakao{background:#FEE500;color:#1A1A1A}.btn-naver{background:#03C75A;color:#fff}.btn-tel{background:var(--accent);color:#fff}
+.lawyer{display:flex;gap:20px;align-items:center;margin-top:48px;padding-top:32px;border-top:1px solid var(--rule)}
+.lawyer img{width:84px;height:84px;border-radius:50%;object-fit:cover;object-position:center top;flex-shrink:0}
+.lawyer strong{display:block;font-size:16px;margin-bottom:4px}.lawyer span{font-size:13px;color:var(--muted);line-height:1.7}
+.related{margin-top:56px}
+.related h2{font-size:18px;margin-bottom:12px}
+.related a{display:flex;justify-content:space-between;gap:16px;padding:16px 0;border-bottom:1px solid var(--rule);text-decoration:none;font-size:15px}
+.related a span:last-child{font-size:13px;color:var(--muted);text-align:right;flex-shrink:0}
+.related a:hover span:first-child{color:var(--accent)}
+.more{display:block;text-align:center;margin-top:24px;font-size:14px;color:var(--accent);text-decoration:none}
+footer{background:#0A0A0A;color:rgba(255,255,255,.35);padding:28px 32px;font-size:12px;line-height:2;text-align:center}
+footer nav{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;margin-top:8px}
+footer a{color:rgba(255,255,255,.5);text-decoration:none}
+.mobile-bar{display:none}
+@media (max-width:900px){
+  .top{padding:0 20px}.top-cta{display:none}
+  h1{font-size:23px}
+  main{padding:28px 20px 120px}
+  .mobile-bar{display:grid;grid-template-columns:repeat(3,1fr);position:fixed;left:0;right:0;bottom:0;z-index:60;background:#fff;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -1px 0 rgba(0,0,0,.1)}
+  .mobile-bar a{display:flex;align-items:center;justify-content:center;height:56px;font-size:14px;font-weight:500;text-decoration:none}
+  .mb-tel{background:var(--accent);color:#fff}.mb-kakao{background:#FEE500;color:#1A1A1A}.mb-naver{background:#03C75A;color:#fff}
+  footer{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+}`;
+
+function casePage(c, bodyHtml, related) {
+  const url = `${SITE}${c.url}`;
+  const title = `${c.title} - ${c.result} | 이혜인 변호사 승소사례`;
+  const desc = clip(`${c.summary ? c.summary + '. ' : ''}결과: ${c.result}. 수원 법률사무소 강물 이혜인 변호사가 수행한 ${c.category || ''} 사건 사례입니다.`.replace(/\s+/g, ' '), 155);
+  const ld = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: clip(`${c.title} - ${c.result}`, 110),
+      description: desc,
+      ...(c.date ? { datePublished: c.date } : {}),
+      ...(c.lastEdited ? { dateModified: c.lastEdited } : {}),
+      mainEntityOfPage: url,
+      image: `${SITE}/og-image.jpg`,
+      inLanguage: 'ko',
+      author: { '@type': 'Person', '@id': `${SITE}/#hyein-lee`, name: '이혜인', jobTitle: '대표변호사', url: `${SITE}/` },
+      publisher: { '@type': 'LegalService', '@id': `${SITE}/#organization`, name: '법률사무소 강물', url: `${SITE}/` },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: '홈', item: `${SITE}/` },
+        { '@type': 'ListItem', position: 2, name: '승소사례', item: `${SITE}/#cases` },
+        { '@type': 'ListItem', position: 3, name: c.title, item: url },
+      ],
+    },
+  ];
+  const relatedHtml = related.length
+    ? `<section class="related">
+      <h2>다른 ${esc(related[0].shared || '')} 사례</h2>
+      ${related.map((r) => `<a href="${r.url}"><span>${esc(r.title)}</span><span>${esc(r.result)}</span></a>`).join('\n      ')}
+      <a class="more" href="/#cases">승소사례 전체 보기 →</a>
+    </section>`
+    : `<a class="more" href="/#cases">승소사례 전체 보기 →</a>`;
+
+  return `<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${url}">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="법률사무소 강물">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="${esc(`${c.title} - ${c.result}`)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${SITE}/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="법률사무소 강물 대표변호사 이혜인 변호사">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#2B4C7E">
+<link rel="icon" type="image/x-icon" href="/assets/favicon.ico">
+<script type="application/ld+json">${jsonForScript(ld)}</script>
+<style>${CASE_CSS}</style>
+</head>
+<body>
+<header class="top">
+  <a href="/" aria-label="법률사무소 강물 이혜인 변호사 홈"><img src="/assets/logo-color.png" alt="법률사무소 강물"></a>
+  <a href="/#contact" class="top-cta">상담 예약</a>
+</header>
+<main>
+  <nav class="crumb" aria-label="현재 위치"><a href="/">홈</a> › <a href="/#cases">승소사례</a> › ${esc(c.title)}</nav>
+  <article>
+    ${c.category ? `<span class="tag">${esc(c.category)}</span>` : ''}
+    <h1>${esc(c.title)}</h1>
+    <div class="date">${esc(formatDateLong(c.date))}</div>
+    <div class="result"><b>결과</b> · ${esc(c.result)}</div>
+    ${c.summary ? `<p class="summary">${esc(c.summary)}</p>` : ''}
+    <div class="body">
+      ${bodyHtml}
+    </div>
+    <div class="cta">
+      <p>비슷한 일로 고민 중이신가요?</p>
+      <small>사건 경위를 간단히 말씀해주시면 검토 후 연락드립니다.</small>
+      <div class="cta-actions">
+        <a href="${KAKAO}" class="btn btn-kakao" target="_blank" rel="noopener">카카오톡 상담</a>
+        <a href="${NAVER_BOOKING}" class="btn btn-naver" target="_blank" rel="noopener">네이버 예약</a>
+        <a href="tel:${TEL}" class="btn btn-tel">전화 상담</a>
+      </div>
+    </div>
+    <div class="lawyer">
+      <img src="/assets/lee-hyein-profile.jpg" alt="이혜인 변호사" loading="lazy">
+      <div><strong>이혜인 변호사</strong><span>법률사무소 강물 대표변호사<br>동국대학교 법과대학 민사소송법 대우교수 · 경기도 고문변호사 · 대법원 국선변호인</span></div>
+    </div>
+  </article>
+  ${relatedHtml}
+</main>
+<footer>
+  <div>© ${new Date().getFullYear()} 법률사무소 강물 · 대표변호사 이혜인 · 경기 수원시 영통구 광교중앙로266번길 22, 401·402호 · 010-7419-6670</div>
+  <nav aria-label="이혜인 변호사 채널">${CHANNELS.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}</nav>
+</footer>
+<div class="mobile-bar" aria-label="빠른 상담">
+  <a href="tel:${TEL}" class="mb-tel">전화 상담</a>
+  <a href="${KAKAO}" class="mb-kakao" target="_blank" rel="noopener">카카오톡</a>
+  <a href="${NAVER_BOOKING}" class="mb-naver" target="_blank" rel="noopener">네이버 예약</a>
+</div>
+</body>
+</html>
+`;
+}
+
+function listRows(cases) {
+  return cases.map((c) => `
+    <a class="case-row" href="${c.url}">
+      <span class="case-date">${esc(formatDate(c.date))}</span>
+      <div class="case-title">${esc(c.title)}${c.summary ? `<small>${esc(c.summary)}</small>` : ''}</div>
+      <span class="case-tag">${esc(c.category)}</span>
+      <span class="case-result">${esc(c.result)}</span>
+    </a>`).join('');
+}
+
+/* ---------- 빌드 ---------- */
+async function copyStatic() {
+  await fs.rm(OUT, { recursive: true, force: true });
+  await fs.mkdir(OUT, { recursive: true });
+  for (const name of await fs.readdir(ROOT)) {
+    const full = path.join(ROOT, name);
+    const stat = await fs.stat(full);
+    if (stat.isFile() && STATIC_EXT.has(path.extname(name).toLowerCase()) && !SKIP_FILES.has(name)) {
+      await fs.copyFile(full, path.join(OUT, name));
+    }
+  }
+  await fs.cp(path.join(ROOT, 'assets'), path.join(OUT, 'assets'), { recursive: true });
+}
+
+function relatedFor(c, all) {
+  const main = c.categories.map((t) => (t === '이혼' ? '가사' : t));
+  const shared = main.find((t) => t !== '민사') || main[0] || '';
+  const pool = all.filter((o) => o !== c && o.categories.map((t) => (t === '이혼' ? '가사' : t)).includes(shared));
+  return pool.slice(0, 4).map((o) => ({ ...o, shared }));
+}
+
+async function main() {
+  console.log(`[build] context=${CONTEXT}`);
+  await copyStatic();
+
+  let cases = [];
+  if (MOCK) {
+    cases = JSON.parse(await fs.readFile(MOCK, 'utf8'));
+  } else if (KEY) {
+    cases = await loadCasesFromNotion();
+  } else if (CONTEXT === 'production') {
+    throw new Error('NOTION_API_KEY가 없습니다. Netlify 환경변수를 확인하세요.');
+  } else {
+    console.warn('[build] NOTION_API_KEY 없음 — 사례 페이지 없이 빌드합니다 (미리보기용)');
+  }
+  if (CONTEXT === 'production' && cases.length === 0) {
+    throw new Error('공개 사례가 0건입니다. 노션 연결을 확인하세요. (기존 사이트는 그대로 유지됩니다)');
+  }
+
+  // 주소 만들기: /cases/2026-10-02-423033e5/
+  const used = new Set();
+  for (const c of cases) {
+    let slug = `${c.date || 'case'}-${nid(c.id).slice(-8)}`;
+    while (used.has(slug)) slug += 'x';
+    used.add(slug);
+    c.slug = slug;
+    c.url = `/cases/${slug}/`;
+  }
+
+  // 사례 페이지
+  for (const c of cases) {
+    const dir = path.join(OUT, 'cases', c.slug);
+    await fs.mkdir(dir, { recursive: true });
+    const body = await renderBlocks(c, dir);
+    await fs.writeFile(path.join(dir, 'index.html'), casePage(c, body, relatedFor(c, cases)));
+  }
+  console.log(`[build] 사례 페이지 ${cases.length}개 생성`);
+
+  // 홈: 목록 미리 넣기 + 주소표
+  let index = await fs.readFile(path.join(ROOT, 'index.html'), 'utf8');
+  const PLACEHOLDER = '<div class="cases-loading">승소사례를 불러오는 중...</div>';
+  if (cases.length) {
+    if (!index.includes(PLACEHOLDER)) throw new Error('index.html에서 승소사례 자리를 찾지 못했습니다.');
+    index = index.replace(PLACEHOLDER, listRows(cases));
+    const pages = Object.fromEntries(cases.map((c) => [nid(c.id), c.url]));
+    const lite = cases.map(({ id, title, categories, category, date, summary, result }) => ({ id, title, categories, category, date, summary, result }));
+    const dataScript = `<script>window.__CASE_PAGES__=${jsonForScript(pages)};window.__CASES__=${jsonForScript(lite)};</script>\n`;
+    const marker = '<script>\n/* NAV 스크롤 효과 */';
+    if (!index.includes(marker)) throw new Error('index.html에서 스크립트 위치를 찾지 못했습니다.');
+    index = index.replace(marker, dataScript + marker);
+  }
+  await fs.writeFile(path.join(OUT, 'index.html'), index);
+
+  // sitemap.xml
+  const today = new Date().toISOString().slice(0, 10);
+  const urls = [
+    { loc: `${SITE}/`, lastmod: today, priority: '1.0' },
+    ...cases.map((c) => ({ loc: `${SITE}${c.url}`, lastmod: (c.lastEdited || c.date || today).slice(0, 10), priority: '0.7' })),
+  ];
+  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map((u) => `  <url><loc>${u.loc}</loc><lastmod>${u.lastmod}</lastmod><priority>${u.priority}</priority></url>`).join('\n')}
+</urlset>
+`;
+  await fs.writeFile(path.join(OUT, 'sitemap.xml'), sitemap);
+  console.log(`[build] sitemap.xml ${urls.length}개 주소`);
+}
+
+main().catch((e) => { console.error('[build] 실패:', e.message); process.exit(1); });
