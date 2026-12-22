@@ -151,7 +151,7 @@ footer a{color:rgba(255,255,255,.55);text-decoration:none}
 }`;
 
 export function practicePage(area, cases, ctx) {
-  const { SITE, KAKAO, NAVER_BOOKING, TEL, CHANNELS, esc, jsonForScript, formatDate } = ctx;
+  const { SITE, KAKAO, NAVER_BOOKING, TEL, CHANNELS, esc, jsonForScript, formatDate, columns = [] } = ctx;
   const url = `${SITE}/practice/${area.key}/`;
   const allFaq = [...area.faq, ...COMMON_FAQ];
   const ld = [
@@ -256,6 +256,13 @@ export function practicePage(area, cases, ctx) {
     </ul>
   </section>
   ${casesHtml}
+  ${columns.length ? `<section class="sec">
+    <h2>${area.name} 칼럼</h2>
+    <div class="cases">
+      ${columns.map((c) => `<a href="${c.url}"><span class="d">${esc(formatDate(c.date))}</span><span class="ti">${esc(c.title)}${c.summary ? `<small>${esc(c.summary)}</small>` : ''}</span><span class="r"></span></a>`).join('\n      ')}
+    </div>
+    <a class="more" href="/column/">칼럼 전체 보기 →</a>
+  </section>` : ''}
   <section class="sec faq">
     <h2>${esc(area.title)} 자주 묻는 질문</h2>
       ${qa(area.faq)}

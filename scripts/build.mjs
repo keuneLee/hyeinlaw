@@ -2,6 +2,7 @@
 // - 노션 승소사례 DB를 읽어 사례별 개별 페이지(/cases/…/)를 미리 만든다 (검색엔진·AI가 읽을 수 있게)
 // - 홈(index.html)의 승소사례 목록을 HTML에 미리 넣는다
 // - 분야별 페이지(/practice/…/)를 만든다 (내용은 scripts/practice.mjs)
+// - 노션 칼럼 표를 읽어 칼럼 페이지(/column/…/)와 RSS(/rss.xml)를 만든다
 // - sitemap.xml을 자동으로 만든다
 // 실행: node scripts/build.mjs  (Netlify가 배포할 때 자동 실행)
 import fs from 'node:fs/promises';
@@ -12,6 +13,7 @@ const ROOT = process.cwd();
 const OUT = path.join(ROOT, 'dist');
 const SITE = 'https://hyeinlaw.com';
 const NOTION_DB_ID = '3c3033e5a59780d9841bfd8a6f57fc75';
+const COLUMN_DB_ID = '43e033e5a59781e4a756de37d6328e2d';   // 노션 '칼럼' 표
 const NOTION_VERSION = '2022-06-28';
 const KEY = process.env.NOTION_API_KEY;
 const CONTEXT = process.env.CONTEXT || 'local';        // Netlify: production / deploy-preview / branch-deploy
@@ -88,6 +90,41 @@ async function loadBlocks(pageId) {
     cursor = data.has_more ? data.next_cursor : undefined;
   } while (cursor);
   return blocks;
+}
+
+async function loadColumnsFromNotion() {
+  const pages = [];
+  let cursor;
+  do {
+    const data = await notion(`https://api.notion.com/v1/databases/${COLUMN_DB_ID}/query`, {
+      method: 'POST',
+      body: JSON.stringify({
+        filter: { property: '공개여부', checkbox: { equals: true } },
+        sorts: [{ property: '날짜', direction: 'descending' }],
+        page_size: 100,
+        ...(cursor ? { start_cursor: cursor } : {}),
+      }),
+    });
+    pages.push(...data.results);
+    cursor = data.has_more ? data.next_cursor : undefined;
+  } while (cursor);
+  const plain = (arr) => (arr || []).map((t) => t.plain_text).join('');
+  const cols = pages.map((page) => {
+    const p = page.properties || {};
+    return {
+      id: page.id,
+      title: plain(p['제목']?.title).trim(),
+      categories: (p['분야']?.multi_select || []).map((o) => o.name),
+      date: p['날짜']?.date?.start || page.created_time?.slice(0, 10) || '',
+      summary: plain(p['요약']?.rich_text).trim(),
+      slugWish: plain(p['주소']?.rich_text).trim(),
+      lastEdited: page.last_edited_time || '',
+    };
+  }).filter((c) => c.title);
+  for (let i = 0; i < cols.length; i += 3) {
+    await Promise.all(cols.slice(i, i + 3).map(async (c) => { c.blocks = await loadBlocks(c.id); }));
+  }
+  return cols;
 }
 
 function pageToCase(page) {
@@ -328,6 +365,151 @@ function casePage(c, bodyHtml, related) {
 `;
 }
 
+const AREA_OF = { 형사: ['criminal', '형사사건'], 민사: ['civil', '민사소송'], 가사: ['divorce', '이혼·가사'], 이혼: ['divorce', '이혼·가사'] };
+
+function shell({ title, desc, url, ogType = 'website', ld, body, extraCss = '' }) {
+  return `<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${url}">
+<link rel="alternate" type="application/rss+xml" title="이혜인 변호사 칼럼" href="${SITE}/rss.xml">
+<meta property="og:type" content="${ogType}">
+<meta property="og:site_name" content="법률사무소 강물">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${SITE}/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="법률사무소 강물 변호사 단체사진">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#2B4C7E">
+<link rel="icon" type="image/x-icon" href="/assets/favicon.ico">
+<script type="application/ld+json">${jsonForScript(ld)}</script>
+<style>${CASE_CSS}${extraCss}</style>
+</head>
+<body>
+<header class="top">
+  <a href="/" aria-label="법률사무소 강물 이혜인 변호사 홈"><img src="/assets/logo-color.png" alt="법률사무소 강물"></a>
+  <a href="/#contact" class="top-cta">상담 예약</a>
+</header>
+${body}
+<footer>
+  <div>© ${new Date().getFullYear()} 법률사무소 강물 · 대표변호사 이혜인 · 경기 수원시 영통구 광교중앙로266번길 22, 4층 · 010-7419-6670</div>
+  <nav aria-label="이혜인 변호사 채널">${CHANNELS.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}</nav>
+</footer>
+<div class="mobile-bar" aria-label="빠른 상담">
+  <a href="tel:${TEL}" class="mb-tel">전화 상담</a>
+  <a href="${KAKAO}" class="mb-kakao" target="_blank" rel="noopener">카카오톡</a>
+  <a href="${NAVER_BOOKING}" class="mb-naver" target="_blank" rel="noopener">네이버 예약</a>
+</div>
+</body>
+</html>
+`;
+}
+
+function columnPage(c, bodyHtml, related) {
+  const url = `${SITE}${c.url}`;
+  const desc = clip((c.summary || `${c.title} — 수원 법률사무소 강물 이혜인 변호사 칼럼`).replace(/\s+/g, ' '), 155);
+  const area = c.categories.map((t) => AREA_OF[t]).find(Boolean);
+  const ld = [
+    {
+      '@context': 'https://schema.org', '@type': 'Article',
+      headline: clip(c.title, 110), description: desc,
+      ...(c.date ? { datePublished: c.date } : {}), ...(c.lastEdited ? { dateModified: c.lastEdited } : {}),
+      mainEntityOfPage: url, image: c.image ? `${url}${c.image}` : `${SITE}/og-image.jpg`, inLanguage: 'ko',
+      author: { '@type': 'Person', '@id': `${SITE}/#hyein-lee`, name: '이혜인', jobTitle: '대표변호사', url: `${SITE}/` },
+      publisher: { '@type': 'LegalService', '@id': `${SITE}/#organization`, name: '법률사무소 강물', url: `${SITE}/` },
+    },
+    {
+      '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: '홈', item: `${SITE}/` },
+        { '@type': 'ListItem', position: 2, name: '칼럼', item: `${SITE}/column/` },
+        { '@type': 'ListItem', position: 3, name: c.title, item: url },
+      ],
+    },
+  ];
+  const rel = related.length
+    ? `<section class="related"><h2>다른 칼럼</h2>${related.map((r) => `<a href="${r.url}"><span>${esc(r.title)}</span><span>${esc(formatDate(r.date))}</span></a>`).join('')}<a class="more" href="/column/">칼럼 전체 보기 →</a></section>`
+    : `<a class="more" href="/column/">칼럼 전체 보기 →</a>`;
+  const body = `<main>
+  <nav class="crumb" aria-label="현재 위치"><a href="/">홈</a> › <a href="/column/">칼럼</a> › ${esc(c.title)}</nav>
+  <article>
+    ${c.categories.length ? `<span class="tag">${esc(c.categories.join(' · '))}</span>` : ''}
+    <h1>${esc(c.title)}</h1>
+    <div class="date">${esc(formatDateLong(c.date))} · 이혜인 변호사</div>
+    ${c.summary ? `<p class="summary">${esc(c.summary)}</p>` : ''}
+    <div class="body">
+      ${bodyHtml}
+    </div>
+    <div class="cta">
+      <p>비슷한 일로 고민 중이신가요?</p>
+      <small>사건 경위를 간단히 말씀해주시면 검토 후 연락드립니다.</small>
+      <div class="cta-actions">
+        <a href="${KAKAO}" class="btn btn-kakao" target="_blank" rel="noopener">카카오톡 상담</a>
+        <a href="${NAVER_BOOKING}" class="btn btn-naver" target="_blank" rel="noopener">네이버 예약</a>
+        <a href="tel:${TEL}" class="btn btn-tel">전화 상담</a>
+      </div>
+    </div>
+    <div class="lawyer">
+      <img src="/assets/lee-hyein-profile.jpg" alt="이혜인 변호사" loading="lazy">
+      <div><strong>이혜인 변호사</strong><span>법률사무소 강물 대표변호사<br>동국대학교 법과대학 민사소송법 대우교수 · 경기도 고문변호사 · 대법원 국선변호인</span></div>
+    </div>
+    ${area ? `<a class="more" href="/practice/${area[0]}/">${esc(area[1])} 안내·자주 묻는 질문 보기 →</a>` : ''}
+  </article>
+  ${rel}
+</main>`;
+  return shell({ title: `${c.title} | 이혜인 변호사 칼럼`, desc, url, ogType: 'article', ld, body });
+}
+
+function columnListPage(cols) {
+  const url = `${SITE}/column/`;
+  const desc = '수원 법률사무소 강물 이혜인 대표변호사가 형사·민사·이혼 사건에서 자주 받는 질문을 정리한 칼럼입니다.';
+  const ld = {
+    '@context': 'https://schema.org', '@type': 'CollectionPage', name: '이혜인 변호사 칼럼', description: desc, url, inLanguage: 'ko',
+    hasPart: cols.slice(0, 30).map((c) => ({ '@type': 'Article', headline: clip(c.title, 110), url: `${SITE}${c.url}`, ...(c.date ? { datePublished: c.date } : {}) })),
+  };
+  const body = `<main class="clist">
+  <nav class="crumb" aria-label="현재 위치"><a href="/">홈</a> › 칼럼</nav>
+  <h1>이혜인 변호사 칼럼</h1>
+  <p class="summary">${esc(desc)}</p>
+  ${cols.map((c) => `<a class="crow" href="${c.url}"><span class="ct">${esc(c.title)}${c.summary ? `<small>${esc(c.summary)}</small>` : ''}</span><span class="cm">${esc(c.categories.join(' · '))}<br>${esc(formatDate(c.date))}</span></a>`).join('\n  ')}
+</main>`;
+  const css = `.crow{display:flex;justify-content:space-between;gap:20px;padding:20px 0;border-bottom:1px solid var(--rule);text-decoration:none}
+.clist h1+.summary+.crow{border-top:1px solid var(--rule)}
+.ct{font-size:16px;font-weight:500;line-height:1.6;word-break:keep-all}.ct small{display:block;font-size:13px;font-weight:400;color:var(--muted);margin-top:4px}
+.cm{font-size:12px;color:var(--faint);text-align:right;flex-shrink:0;line-height:1.7}.crow:hover .ct{color:var(--accent)}`;
+  return shell({ title: '이혜인 변호사 칼럼 | 법률사무소 강물', desc, url, ld, body, extraCss: css });
+}
+
+const xmlEsc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function rssXml(items) {
+  const d = (s) => new Date(`${(s || '').slice(0, 10)}T09:00:00+09:00`).toUTCString();
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+<channel>
+<title>이혜인 변호사 | 법률사무소 강물</title>
+<link>${SITE}/</link>
+<description>수원 법률사무소 강물 이혜인 대표변호사의 칼럼과 승소사례</description>
+<language>ko</language>
+${items.map((i) => `<item>
+<title>${xmlEsc(i.title)}</title>
+<link>${SITE}${i.url}</link>
+<guid isPermaLink="true">${SITE}${i.url}</guid>
+<description>${xmlEsc(i.desc)}</description>
+${i.date ? `<pubDate>${d(i.date)}</pubDate>` : ''}
+</item>`).join('\n')}
+</channel>
+</rss>
+`;
+}
+
 function listRows(cases) {
   return cases.map((c) => `
     <a class="case-row" href="${c.url}">
@@ -373,6 +555,13 @@ async function main() {
   } else {
     console.warn('[build] NOTION_API_KEY 없음 — 사례 페이지 없이 빌드합니다 (미리보기용)');
   }
+  let columns = [];
+  if (MOCK) {
+    columns = process.env.COLUMN_MOCK ? JSON.parse(await fs.readFile(process.env.COLUMN_MOCK, 'utf8')) : [];
+  } else if (KEY) {
+    try { columns = await loadColumnsFromNotion(); }
+    catch (e) { console.warn(`[build] 칼럼 표를 읽지 못했습니다 (${e.message}) — 칼럼 없이 빌드합니다. 노션 '칼럼' 표에 연결(integration)이 됐는지 확인하세요.`); }
+  }
   if (CONTEXT === 'production' && cases.length === 0) {
     throw new Error('공개 사례가 0건입니다. 노션 연결을 확인하세요. (기존 사이트는 그대로 유지됩니다)');
   }
@@ -396,6 +585,31 @@ async function main() {
   }
   console.log(`[build] 사례 페이지 ${cases.length}개 생성`);
 
+  // 칼럼 페이지
+  const cused = new Set();
+  for (const c of columns) {
+    let slug = (c.slugWish || '').normalize('NFC').replace(/\s+/g, '-').replace(/[^0-9A-Za-z가-힣-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
+    if (!slug) slug = `${c.date || 'column'}-${nid(c.id).slice(-8)}`;
+    while (cused.has(slug)) slug += '-2';
+    cused.add(slug);
+    c.slug = slug;
+    c.url = `/column/${encodeURIComponent(slug)}/`;
+  }
+  for (const c of columns) {
+    const dir = path.join(OUT, 'column', c.slug);
+    await fs.mkdir(dir, { recursive: true });
+    const body = await renderBlocks(c, dir);
+    const first = (body.match(/<img src="(img-1\.[a-z]+)"/) || [])[1];
+    if (first) c.image = first;
+    const rel = columns.filter((o) => o !== c && o.categories.some((t) => c.categories.includes(t))).slice(0, 4);
+    await fs.writeFile(path.join(dir, 'index.html'), columnPage(c, body, rel.length ? rel : columns.filter((o) => o !== c).slice(0, 4)));
+  }
+  if (columns.length) {
+    await fs.mkdir(path.join(OUT, 'column'), { recursive: true });
+    await fs.writeFile(path.join(OUT, 'column', 'index.html'), columnListPage(columns));
+  }
+  console.log(`[build] 칼럼 페이지 ${columns.length}개 생성`);
+
   // 분야별 페이지
   const norm = (t) => (t === '이혼' ? '가사' : t);
   for (const area of AREAS) {
@@ -403,7 +617,8 @@ async function main() {
     const picked = cases.filter((c) => (c.categories || []).map(norm).some((t) => want.includes(t))).slice(0, 4);
     const dir = path.join(OUT, 'practice', area.key);
     await fs.mkdir(dir, { recursive: true });
-    await fs.writeFile(path.join(dir, 'index.html'), practicePage(area, picked, { SITE, KAKAO, NAVER_BOOKING, TEL, CHANNELS, esc, jsonForScript, formatDate }));
+    const pcols = columns.filter((c) => c.categories.map(norm).some((t) => want.includes(t))).slice(0, 4);
+    await fs.writeFile(path.join(dir, 'index.html'), practicePage(area, picked, { SITE, KAKAO, NAVER_BOOKING, TEL, CHANNELS, esc, jsonForScript, formatDate, columns: pcols }));
   }
   console.log(`[build] 분야 페이지 ${AREAS.length}개 생성`);
 
@@ -420,13 +635,24 @@ async function main() {
     if (!index.includes(marker)) throw new Error('index.html에서 스크립트 위치를 찾지 못했습니다.');
     index = index.replace(marker, dataScript + marker);
   }
+  index = index.split('<!--COLUMN_NAV-->').join(columns.length ? '<li><a href="/column/">칼럼</a></li>' : '');
+  index = index.split('<!--COLUMN_NAV_M-->').join(columns.length ? '<a href="/column/">칼럼</a>' : '');
   await fs.writeFile(path.join(OUT, 'index.html'), index);
+
+  // RSS (네이버 서치어드바이저 제출용): 칼럼 + 승소사례 최신 50개
+  const feed = [
+    ...columns.map((c) => ({ title: c.title, url: c.url, date: c.date, desc: c.summary || c.title })),
+    ...cases.map((c) => ({ title: `${c.title} - ${c.result}`, url: c.url, date: c.date, desc: c.summary || c.title })),
+  ].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 50);
+  await fs.writeFile(path.join(OUT, 'rss.xml'), rssXml(feed));
 
   // sitemap.xml
   const today = new Date().toISOString().slice(0, 10);
   const urls = [
     { loc: `${SITE}/`, lastmod: today, priority: '1.0' },
     ...AREAS.map((a) => ({ loc: `${SITE}/practice/${a.key}/`, lastmod: today, priority: '0.9' })),
+    ...(columns.length ? [{ loc: `${SITE}/column/`, lastmod: (columns[0].lastEdited || today).slice(0, 10), priority: '0.8' }] : []),
+    ...columns.map((c) => ({ loc: `${SITE}${c.url}`, lastmod: (c.lastEdited || c.date || today).slice(0, 10), priority: '0.8' })),
     ...cases.map((c) => ({ loc: `${SITE}${c.url}`, lastmod: (c.lastEdited || c.date || today).slice(0, 10), priority: '0.7' })),
   ];
   const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
