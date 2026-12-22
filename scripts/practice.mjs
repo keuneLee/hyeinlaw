@@ -37,10 +37,8 @@ export const AREAS = [
       ['차용증 없이 돈을 빌려줬는데 돌려받을 수 있나요?', '차용증이 없어도 계좌이체 내역, 문자·카카오톡 메시지, 통화 녹음 등으로 빌려준 사실을 증명할 수 있습니다. 상대방이 "빌린 게 아니라 받은 돈"이라고 다투는 경우가 많아, 갚기로 한 대화가 남아 있는지가 중요합니다.'],
       ['청구 금액이 3,000만원 이하면 절차가 다른가요?', '네. 소송목적의 값이 3,000만원 이하인 민사사건은 소액사건으로 처리되어 일반 소송보다 간단한 절차로 진행됩니다. 법원이 먼저 상대방에게 이행권고결정을 보내고, 상대방이 이의하면 재판이 열리는 경우도 있습니다.'],
       ['소송 전에 가압류나 가처분을 꼭 해야 하나요?', '상대방이 재산을 팔거나 숨길 걱정이 있으면 판결 전에 재산을 묶어두는 가압류·가처분을 먼저 검토합니다. 건물인도 소송 전에는 소송 도중 점유자가 바뀌지 않도록 점유이전금지가처분을 먼저 하기도 합니다.'],
-      ['판결을 받았는데도 돈을 갚지 않으면 어떻게 하나요?', '판결문으로 강제집행을 할 수 있습니다. 상대방의 예금·급여를 압류하거나 부동산을 경매에 넘길 수 있고, 재산을 모르면 재산명시·재산조회를 법원에 신청할 수 있습니다.'],
       ['받을 돈이 오래됐는데 아직 청구할 수 있나요?', '일반적인 민사채권은 10년, 상거래로 생긴 채권은 5년이 지나면 소멸시효가 완성됩니다. 불법행위 손해배상은 손해와 가해자를 안 날부터 3년, 불법행위가 있은 날부터 10년 안에 청구해야 합니다.'],
       ['계약이 끝났는데 집주인이 보증금을 돌려주지 않으면 어떻게 하나요?', '이사를 가야 한다면 먼저 임차권등기명령을 신청해 등기가 된 것을 확인하고 이사하세요. 그래야 이사 후에도 보증금에 대한 권리가 유지됩니다. 그다음 보증금 반환 소송이나 지급명령으로 청구합니다.'],
-      ['월세를 계속 밀리는 임차인을 내보내려면 어떻게 하나요?', '주택은 월세가 2회분 이상 밀리면, 상가는 3회분 이상 밀리면 임대인이 계약을 해지할 수 있습니다. 해지 후에도 나가지 않으면 건물인도 소송으로 집행권원을 받아 강제집행합니다.'],
     ],
   },
   {
@@ -92,11 +90,11 @@ h1{font-family:'Noto Serif KR',serif;font-size:44px;line-height:1.15;font-weight
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;font-size:14px;font-weight:500;padding:0 22px;border-radius:2px;text-decoration:none}
 .k{background:#FEE500;color:#1A1A1A}.n{background:#03C75A;color:#fff}.t{background:#DCE6F5;color:#1F3A63;border:1px solid #B9CBE6}
-.lawyer{background:var(--bg);border-radius:6px;padding:22px;display:flex;gap:18px;align-items:center}
-.lawyer img{width:104px;height:128px;object-fit:cover;object-position:center top;border-radius:4px;flex-shrink:0}
-.lawyer strong{display:block;font-size:18px;margin-bottom:2px}
-.lawyer em{display:block;font-style:normal;font-size:13px;color:var(--accent);margin-bottom:8px}
-.lawyer ul{list-style:none;font-size:13px;line-height:1.8;color:#555;word-break:keep-all}
+.lawyer{background:var(--bg);border-radius:6px;padding:28px;display:flex;gap:24px;align-items:center}
+.lawyer img{width:136px;height:168px;object-fit:cover;object-position:center top;border-radius:4px;flex-shrink:0}
+.lawyer strong{display:block;font-size:22px;margin-bottom:4px}
+.lawyer em{display:block;font-style:normal;font-size:15px;color:var(--accent);margin-bottom:10px}
+.lawyer ul{list-style:none;font-size:15px;line-height:1.8;color:#555;word-break:keep-all}
 .band{background:var(--bg)}
 .sec{max-width:1080px;margin:0 auto;padding:56px 32px}
 .sec h2{font-family:'Noto Serif KR',serif;font-size:28px;line-height:1.3;margin-bottom:24px;word-break:keep-all}
@@ -141,6 +139,8 @@ footer a{color:rgba(255,255,255,.55);text-decoration:none}
   .hero{grid-template-columns:minmax(0,1fr);padding:18px 20px 36px;gap:24px}
   h1{font-size:30px}.lead{font-size:16px}
   .hero .btns .btn{flex:1 1 100%}
+  .lawyer{flex-direction:column;align-items:flex-start;padding:24px;gap:18px}
+  .lawyer img{width:150px;height:186px}
   .sec{padding:40px 20px}.sec h2{font-size:23px}
   .ways,.types{grid-template-columns:minmax(0,1fr)}.ways{gap:22px}
   .cases a{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"ti ti" "d r";gap:6px 10px}
