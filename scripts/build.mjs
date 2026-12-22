@@ -19,7 +19,7 @@ const MOCK = process.env.NOTION_MOCK;                  // 로컬 테스트용 JS
 const STATIC_EXT = new Set(['.html', '.xml', '.txt', '.jpg', '.jpeg', '.png', '.webp', '.svg', '.ico']);
 const SKIP_FILES = new Set(['README.md']);
 
-const KAKAO = 'https://pf.kakao.com/_xbGxbxgn/chat';
+const KAKAO = 'https://pf.kakao.com/_xbGxbxgn';
 const NAVER_BOOKING = 'https://booking.naver.com/booking/6/bizes/1549404';
 const TEL = '01074196670';
 const CHANNELS = [
