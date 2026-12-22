@@ -1,10 +1,12 @@
 // hyeinlaw.com 빌드 스크립트
 // - 노션 승소사례 DB를 읽어 사례별 개별 페이지(/cases/…/)를 미리 만든다 (검색엔진·AI가 읽을 수 있게)
 // - 홈(index.html)의 승소사례 목록을 HTML에 미리 넣는다
+// - 분야별 페이지(/practice/…/)를 만든다 (내용은 scripts/practice.mjs)
 // - sitemap.xml을 자동으로 만든다
 // 실행: node scripts/build.mjs  (Netlify가 배포할 때 자동 실행)
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { AREAS, practicePage } from './practice.mjs';
 
 const ROOT = process.cwd();
 const OUT = path.join(ROOT, 'dist');
@@ -17,7 +19,7 @@ const MOCK = process.env.NOTION_MOCK;                  // 로컬 테스트용 JS
 const STATIC_EXT = new Set(['.html', '.xml', '.txt', '.jpg', '.jpeg', '.png', '.webp', '.svg', '.ico']);
 const SKIP_FILES = new Set(['README.md']);
 
-const KAKAO = 'https://pf.kakao.com/_xbGxbxgn/chat';
+const KAKAO = 'https://pf.kakao.com/_xbGxbxgn';
 const NAVER_BOOKING = 'https://booking.naver.com/booking/6/bizes/1549404';
 const TEL = '01074196670';
 const CHANNELS = [
@@ -313,7 +315,7 @@ function casePage(c, bodyHtml, related) {
   ${relatedHtml}
 </main>
 <footer>
-  <div>© ${new Date().getFullYear()} 법률사무소 강물 · 대표변호사 이혜인 · 경기 수원시 영통구 광교중앙로266번길 22, 401·402호 · 010-7419-6670</div>
+  <div>© ${new Date().getFullYear()} 법률사무소 강물 · 대표변호사 이혜인 · 경기 수원시 영통구 광교중앙로266번길 22, 4층 · 010-7419-6670</div>
   <nav aria-label="이혜인 변호사 채널">${CHANNELS.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}</nav>
 </footer>
 <div class="mobile-bar" aria-label="빠른 상담">
@@ -394,6 +396,17 @@ async function main() {
   }
   console.log(`[build] 사례 페이지 ${cases.length}개 생성`);
 
+  // 분야별 페이지
+  const norm = (t) => (t === '이혼' ? '가사' : t);
+  for (const area of AREAS) {
+    const want = area.cats.map(norm);
+    const picked = cases.filter((c) => (c.categories || []).map(norm).some((t) => want.includes(t))).slice(0, 4);
+    const dir = path.join(OUT, 'practice', area.key);
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(path.join(dir, 'index.html'), practicePage(area, picked, { SITE, KAKAO, NAVER_BOOKING, TEL, CHANNELS, esc, jsonForScript, formatDate }));
+  }
+  console.log(`[build] 분야 페이지 ${AREAS.length}개 생성`);
+
   // 홈: 목록 미리 넣기 + 주소표
   let index = await fs.readFile(path.join(ROOT, 'index.html'), 'utf8');
   const PLACEHOLDER = '<div class="cases-loading">승소사례를 불러오는 중...</div>';
@@ -413,6 +426,7 @@ async function main() {
   const today = new Date().toISOString().slice(0, 10);
   const urls = [
     { loc: `${SITE}/`, lastmod: today, priority: '1.0' },
+    ...AREAS.map((a) => ({ loc: `${SITE}/practice/${a.key}/`, lastmod: today, priority: '0.9' })),
     ...cases.map((c) => ({ loc: `${SITE}${c.url}`, lastmod: (c.lastEdited || c.date || today).slice(0, 10), priority: '0.7' })),
   ];
   const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
