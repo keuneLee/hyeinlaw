@@ -273,7 +273,7 @@ function casePage(c, bodyHtml, related) {
 <meta property="og:image" content="${SITE}/og-image.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="법률사무소 강물 대표변호사 이혜인 변호사">
+<meta property="og:image:alt" content="법률사무소 강물 변호사 단체사진">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#2B4C7E">
 <link rel="icon" type="image/x-icon" href="/assets/favicon.ico">
