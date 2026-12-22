@@ -96,7 +96,7 @@ h1{font-family:'Noto Serif KR',serif;font-size:44px;line-height:1.15;font-weight
 .lawyer img{width:104px;height:128px;object-fit:cover;object-position:center top;border-radius:4px;flex-shrink:0}
 .lawyer strong{display:block;font-size:18px;margin-bottom:2px}
 .lawyer em{display:block;font-style:normal;font-size:13px;color:var(--accent);margin-bottom:8px}
-.lawyer ul{list-style:none;font-size:13px;line-height:1.8;color:#555}
+.lawyer ul{list-style:none;font-size:13px;line-height:1.8;color:#555;word-break:keep-all}
 .band{background:var(--bg)}
 .sec{max-width:1080px;margin:0 auto;padding:56px 32px}
 .sec h2{font-family:'Noto Serif KR',serif;font-size:28px;line-height:1.3;margin-bottom:24px;word-break:keep-all}
