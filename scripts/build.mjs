@@ -89,6 +89,10 @@ async function loadBlocks(pageId) {
     blocks.push(...data.results);
     cursor = data.has_more ? data.next_cursor : undefined;
   } while (cursor);
+  // 표의 행은 표 블록의 하위 블록으로 따로 읽어야 한다
+  for (const b of blocks) {
+    if (b.type === 'table') b.table.children = await loadBlocks(b.id);
+  }
   return blocks;
 }
 
@@ -159,6 +163,22 @@ function richText(arr) {
   }).join('');
 }
 
+function renderTable(table) {
+  const rows = (table.children || []).filter((r) => r.type === 'table_row').map((r) => r.table_row.cells || []);
+  if (!rows.length) return '';
+  const row = (cells, isHead) => `<tr>${cells.map((cell, i) => {
+    const html = richText(cell);
+    const scope = isHead ? 'col' : table.has_row_header && i === 0 ? 'row' : '';
+    // 빈 칸은 제목 칸으로 표시하지 않는다
+    return scope && html.trim() ? `<th scope="${scope}">${html}</th>` : `<td>${html}</td>`;
+  }).join('')}</tr>`;
+  const head = table.has_column_header ? rows.slice(0, 1) : [];
+  const body = rows.slice(head.length);
+  return `<div class="table-wrap" role="region" aria-label="표" tabindex="0"><table>${
+    head.length ? `<thead>${row(head[0], true)}</thead>` : ''}${
+    body.length ? `<tbody>${body.map((cells) => row(cells, false)).join('')}</tbody>` : ''}</table></div>`;
+}
+
 async function downloadImage(url, dir, n) {
   try {
     const res = await fetch(url);
@@ -185,6 +205,11 @@ async function renderBlocks(c, dir) {
       const local = b.image.type === 'file' ? await downloadImage(src, dir, img) : null;
       const alt = `${c.title} 관련 자료${img > 1 ? ` ${img}` : ''}`;
       out.push(`<figure><img src="${esc(local || src)}" alt="${esc(alt)}" loading="lazy"></figure>`);
+      continue;
+    }
+    if (b.type === 'table') {
+      const table = renderTable(b.table);
+      if (table) out.push(table);
       continue;
     }
     const rt = b[b.type]?.rich_text;
@@ -231,6 +256,11 @@ h1{font-family:'Noto Serif KR',serif;font-size:30px;font-weight:700;line-height:
 .body figure{margin:0 0 16px}.body img{width:100%;display:block;border-radius:4px}
 .body a{color:var(--accent)}
 .body code{background:#f4f4f4;padding:2px 6px;border-radius:3px;font-size:13px}
+.body .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:16px 0 20px}
+.body table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.7}
+.body th,.body td{min-width:96px;padding:10px 14px;border:1px solid var(--rule);text-align:left;vertical-align:top;white-space:pre-line}
+.body th{font-weight:500;color:var(--ink);background:var(--bg)}
+.body thead th,.body thead td{color:var(--accent);background:var(--accent-light)}
 .cta{margin-top:56px;padding:32px 24px;background:var(--bg);border-radius:4px;text-align:center}
 .cta p{font-size:17px;font-weight:500;margin-bottom:6px}.cta small{display:block;font-size:13px;color:var(--muted);margin-bottom:20px}
 .cta-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
