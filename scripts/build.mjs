@@ -241,7 +241,7 @@ const CASE_CSS = `
 body{font-family:'Noto Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:var(--ink);background:#fff;-webkit-font-smoothing:antialiased}
 a{color:inherit}
 .top{position:sticky;top:0;z-index:50;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 32px;background:rgba(255,255,255,.97);border-bottom:1px solid var(--rule)}
-.top img{height:24px;display:block}
+.top img{box-sizing:content-box;height:17px;width:auto;padding:3.5px 0;display:block}
 .top-cta{font-size:13px;font-weight:500;color:#fff;background:var(--accent);padding:9px 18px;border-radius:2px;text-decoration:none}
 main{max-width:760px;margin:0 auto;padding:40px 24px 80px}
 .crumb{font-size:12px;color:var(--faint);margin-bottom:28px}
@@ -355,7 +355,7 @@ function casePage(c, bodyHtml, related) {
 </head>
 <body>
 <header class="top">
-  <a href="/" aria-label="법률사무소 강물 이혜인 변호사 홈"><img src="/assets/logo-color.png" alt="법률사무소 강물"></a>
+  <a href="/" aria-label="법률사무소 강물 이혜인 변호사 홈"><img src="/assets/logo-color.png" alt="법률사무소 강물" width="109" height="17"></a>
   <a href="/#contact" class="top-cta">상담 예약</a>
 </header>
 <main>
@@ -429,7 +429,7 @@ function shell({ title, desc, url, ogType = 'website', ld, body, extraCss = '' }
 </head>
 <body>
 <header class="top">
-  <a href="/" aria-label="법률사무소 강물 이혜인 변호사 홈"><img src="/assets/logo-color.png" alt="법률사무소 강물"></a>
+  <a href="/" aria-label="법률사무소 강물 이혜인 변호사 홈"><img src="/assets/logo-color.png" alt="법률사무소 강물" width="109" height="17"></a>
   <a href="/#contact" class="top-cta">상담 예약</a>
 </header>
 ${body}

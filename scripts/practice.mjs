@@ -75,7 +75,7 @@ html{scroll-padding-top:72px}
 body{font-family:'Noto Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:var(--ink);background:#fff;line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:clip}
 a{color:inherit}
 .top{position:sticky;top:0;z-index:50;height:64px;display:flex;align-items:center;gap:28px;padding:0 32px;background:rgba(255,255,255,.97);border-bottom:1px solid var(--rule)}
-.top img{height:24px;display:block}
+.top img{box-sizing:content-box;height:17px;width:auto;padding:3.5px 0;display:block}
 .top nav{display:flex;gap:26px;margin-left:auto;font-size:14px;color:#444}
 .top nav a{text-decoration:none}
 .top nav a[aria-current]{color:var(--accent);font-weight:700}
@@ -214,7 +214,7 @@ export function practicePage(area, cases, ctx) {
 </head>
 <body>
 <header class="top">
-  <a href="/" aria-label="법률사무소 강물 이혜인 변호사 홈"><img src="/assets/logo-color.png" alt="법률사무소 강물"></a>
+  <a href="/" aria-label="법률사무소 강물 이혜인 변호사 홈"><img src="/assets/logo-color.png" alt="법률사무소 강물" width="109" height="17"></a>
   <nav aria-label="분야">${nav}<a href="/#cases">승소사례</a><a href="/#contact">오시는 길</a></nav>
   <a class="top-cta" href="/#contact">상담 예약</a>
 </header>
