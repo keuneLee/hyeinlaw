@@ -203,8 +203,12 @@ async function renderBlocks(c, dir) {
       const src = b.image.type === 'external' ? b.image.external.url : b.image.file.url;
       // 노션 업로드 이미지는 주소가 1시간 뒤 만료되므로 빌드 때 내려받아 함께 배포
       const local = b.image.type === 'file' ? await downloadImage(src, dir, img) : null;
-      const alt = `${c.title} 관련 자료${img > 1 ? ` ${img}` : ''}`;
-      out.push(`<figure><img src="${esc(local || src)}" alt="${esc(alt)}" loading="lazy"></figure>`);
+      // 노션 이미지 캡션에 "전화 상담"이라고 적으면, 누를 때 전화가 걸리는 배너가 된다
+      const caption = (b.image.caption || []).map((t) => t.plain_text || '').join('').replace(/\s+/g, '');
+      const isTel = caption === '전화상담';
+      const alt = isTel ? '법률사무소 강물 이혜인 변호사 전화 상담 010-7419-6670' : `${c.title} 관련 자료${img > 1 ? ` ${img}` : ''}`;
+      const tag = `<img src="${esc(local || src)}" alt="${esc(alt)}" loading="lazy">`;
+      out.push(`<figure>${isTel ? `<a href="tel:${TEL}">${tag}</a>` : tag}</figure>`);
       continue;
     }
     if (b.type === 'table') {
