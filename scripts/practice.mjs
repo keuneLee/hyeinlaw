@@ -259,7 +259,7 @@ export function practicePage(area, cases, ctx) {
   ${columns.length ? `<section class="sec">
     <h2>${area.name} 칼럼</h2>
     <div class="cases">
-      ${columns.map((c) => `<a href="${c.url}"><span class="d">${esc(formatDate(c.date))}</span><span class="ti">${esc(c.title)}${c.summary ? `<small>${esc(c.summary)}</small>` : ''}</span><span class="r"></span></a>`).join('\n      ')}
+      ${columns.map((c) => `<a href="${c.url}"><span class="d">${esc(area.name)}</span><span class="ti">${esc(c.title)}${c.summary ? `<small>${esc(c.summary)}</small>` : ''}</span><span class="r"></span></a>`).join('\n      ')}
     </div>
     <a class="more" href="/column/">칼럼 전체 보기 →</a>
   </section>` : ''}
