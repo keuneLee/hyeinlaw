@@ -451,7 +451,6 @@ function columnPage(c, bodyHtml, related) {
     {
       '@context': 'https://schema.org', '@type': 'Article',
       headline: clip(c.title, 110), description: desc,
-      ...(c.date ? { datePublished: c.date } : {}), ...(c.lastEdited ? { dateModified: c.lastEdited } : {}),
       mainEntityOfPage: url, image: c.image ? `${url}${c.image}` : `${SITE}/og-image.jpg`, inLanguage: 'ko',
       author: { '@type': 'Person', '@id': `${SITE}/#hyein-lee`, name: '이혜인', jobTitle: '대표변호사', url: `${SITE}/` },
       publisher: { '@type': 'LegalService', '@id': `${SITE}/#organization`, name: '법률사무소 강물', url: `${SITE}/` },
@@ -466,14 +465,14 @@ function columnPage(c, bodyHtml, related) {
     },
   ];
   const rel = related.length
-    ? `<section class="related"><h2>다른 칼럼</h2>${related.map((r) => `<a href="${r.url}"><span>${esc(r.title)}</span><span>${esc(formatDate(r.date))}</span></a>`).join('')}<a class="more" href="/column/">칼럼 전체 보기 →</a></section>`
+    ? `<section class="related"><h2>다른 칼럼</h2>${related.map((r) => `<a href="${r.url}"><span>${esc(r.title)}</span><span>${esc(r.categories.join(' · '))}</span></a>`).join('')}<a class="more" href="/column/">칼럼 전체 보기 →</a></section>`
     : `<a class="more" href="/column/">칼럼 전체 보기 →</a>`;
   const body = `<main>
   <nav class="crumb" aria-label="현재 위치"><a href="/">홈</a> › <a href="/column/">칼럼</a> › ${esc(c.title)}</nav>
   <article>
     ${c.categories.length ? `<span class="tag">${esc(c.categories.join(' · '))}</span>` : ''}
     <h1>${esc(c.title)}</h1>
-    <div class="date">${esc(formatDateLong(c.date))} · 이혜인 변호사</div>
+    <div class="date">이혜인 변호사</div>
     ${c.summary ? `<p class="summary">${esc(c.summary)}</p>` : ''}
     <div class="body">
       ${bodyHtml}
@@ -503,13 +502,13 @@ function columnListPage(cols) {
   const desc = '수원 법률사무소 강물 이혜인 대표변호사가 형사·민사·이혼 사건에서 자주 받는 질문을 정리한 칼럼입니다.';
   const ld = {
     '@context': 'https://schema.org', '@type': 'CollectionPage', name: '이혜인 변호사 칼럼', description: desc, url, inLanguage: 'ko',
-    hasPart: cols.slice(0, 30).map((c) => ({ '@type': 'Article', headline: clip(c.title, 110), url: `${SITE}${c.url}`, ...(c.date ? { datePublished: c.date } : {}) })),
+    hasPart: cols.slice(0, 30).map((c) => ({ '@type': 'Article', headline: clip(c.title, 110), url: `${SITE}${c.url}` })),
   };
   const body = `<main class="clist">
   <nav class="crumb" aria-label="현재 위치"><a href="/">홈</a> › 칼럼</nav>
   <h1>이혜인 변호사 칼럼</h1>
   <p class="summary">${esc(desc)}</p>
-  ${cols.map((c) => `<a class="crow" href="${c.url}"><span class="ct">${esc(c.title)}${c.summary ? `<small>${esc(c.summary)}</small>` : ''}</span><span class="cm">${esc(c.categories.join(' · '))}<br>${esc(formatDate(c.date))}</span></a>`).join('\n  ')}
+  ${cols.map((c) => `<a class="crow" href="${c.url}"><span class="ct">${esc(c.title)}${c.summary ? `<small>${esc(c.summary)}</small>` : ''}</span><span class="cm">${esc(c.categories.join(' · '))}</span></a>`).join('\n  ')}
 </main>`;
   const css = `.crow{display:flex;justify-content:space-between;gap:20px;padding:20px 0;border-bottom:1px solid var(--rule);text-decoration:none}
 .clist h1+.summary+.crow{border-top:1px solid var(--rule)}
@@ -619,7 +618,7 @@ async function main() {
   const cused = new Set();
   for (const c of columns) {
     let slug = (c.slugWish || '').normalize('NFC').replace(/\s+/g, '-').replace(/[^0-9A-Za-z가-힣-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
-    if (!slug) slug = `${c.date || 'column'}-${nid(c.id).slice(-8)}`;
+    if (!slug) slug = `column-${nid(c.id).slice(-8)}`;
     while (cused.has(slug)) slug += '-2';
     cused.add(slug);
     c.slug = slug;
@@ -671,9 +670,10 @@ async function main() {
 
   // RSS (네이버 서치어드바이저 제출용): 칼럼 + 승소사례 최신 50개
   const feed = [
-    ...columns.map((c) => ({ title: c.title, url: c.url, date: c.date, desc: c.summary || c.title })),
-    ...cases.map((c) => ({ title: `${c.title} - ${c.result}`, url: c.url, date: c.date, desc: c.summary || c.title })),
-  ].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 50);
+    // 칼럼은 게시 날짜를 공개하지 않으므로 날짜 없이 맨 앞에 둔다
+    ...columns.map((c) => ({ title: c.title, url: c.url, desc: c.summary || c.title })),
+    ...cases.map((c) => ({ title: `${c.title} - ${c.result}`, url: c.url, date: c.date, desc: c.summary || c.title })).sort((a, b) => (b.date || '').localeCompare(a.date || '')),
+  ].slice(0, 50);
   await fs.writeFile(path.join(OUT, 'rss.xml'), rssXml(feed));
 
   // sitemap.xml
@@ -681,13 +681,13 @@ async function main() {
   const urls = [
     { loc: `${SITE}/`, lastmod: today, priority: '1.0' },
     ...AREAS.map((a) => ({ loc: `${SITE}/practice/${a.key}/`, lastmod: today, priority: '0.9' })),
-    ...(columns.length ? [{ loc: `${SITE}/column/`, lastmod: (columns[0].lastEdited || today).slice(0, 10), priority: '0.8' }] : []),
-    ...columns.map((c) => ({ loc: `${SITE}${c.url}`, lastmod: (c.lastEdited || c.date || today).slice(0, 10), priority: '0.8' })),
+    ...(columns.length ? [{ loc: `${SITE}/column/`, priority: '0.8' }] : []),
+    ...columns.map((c) => ({ loc: `${SITE}${c.url}`, priority: '0.8' })),
     ...cases.map((c) => ({ loc: `${SITE}${c.url}`, lastmod: (c.lastEdited || c.date || today).slice(0, 10), priority: '0.7' })),
   ];
   const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((u) => `  <url><loc>${u.loc}</loc><lastmod>${u.lastmod}</lastmod><priority>${u.priority}</priority></url>`).join('\n')}
+${urls.map((u) => `  <url><loc>${u.loc}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}<priority>${u.priority}</priority></url>`).join('\n')}
 </urlset>
 `;
   await fs.writeFile(path.join(OUT, 'sitemap.xml'), sitemap);
