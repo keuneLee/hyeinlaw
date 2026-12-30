@@ -291,6 +291,7 @@ export function practicePage(area, cases, ctx) {
   <a href="${KAKAO}" class="k" target="_blank" rel="noopener">카카오톡</a>
   <a href="${NAVER_BOOKING}" class="n" target="_blank" rel="noopener">네이버 예약</a>
 </div>
+<script src="/assets/reveal.js" defer></script>
 </body>
 </html>
 `;

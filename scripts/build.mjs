@@ -396,6 +396,7 @@ function casePage(c, bodyHtml, related) {
   <a href="${KAKAO}" class="mb-kakao" target="_blank" rel="noopener">카카오톡</a>
   <a href="${NAVER_BOOKING}" class="mb-naver" target="_blank" rel="noopener">네이버 예약</a>
 </div>
+<script src="/assets/reveal.js" defer></script>
 </body>
 </html>
 `;
@@ -444,6 +445,7 @@ ${body}
   <a href="${KAKAO}" class="mb-kakao" target="_blank" rel="noopener">카카오톡</a>
   <a href="${NAVER_BOOKING}" class="mb-naver" target="_blank" rel="noopener">네이버 예약</a>
 </div>
+<script src="/assets/reveal.js" defer></script>
 </body>
 </html>
 `;
