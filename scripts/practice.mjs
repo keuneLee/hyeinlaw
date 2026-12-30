@@ -284,7 +284,7 @@ export function practicePage(area, cases, ctx) {
 </main>
 <footer>
   <div>© ${new Date().getFullYear()} 법률사무소 강물 · 대표변호사 이혜인 · 경기 수원시 영통구 광교중앙로266번길 22, 4층 · 010-7419-6670</div>
-  <nav aria-label="이혜인 변호사 채널과 개인정보처리방침">${CHANNELS.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}<a href="/privacy/" style="color:rgba(255,255,255,.85);font-weight:500">개인정보처리방침</a></nav>
+  <nav aria-label="이혜인 변호사 채널과 개인정보처리방침">${CHANNELS.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}<a href="https://kangmul.co.kr/privacy" target="_blank" rel="noopener" style="color:rgba(255,255,255,.85);font-weight:500">개인정보처리방침</a></nav>
 </footer>
 <div class="mobile-bar" aria-label="빠른 상담">
   <a href="tel:${TEL}" class="t">전화 상담</a>

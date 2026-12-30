@@ -35,7 +35,7 @@ const SAME_AS = [
   'https://kangmul.co.kr/lawyer/%EC%9D%B4%ED%98%9C%EC%9D%B8',
 ];
 
-export const FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com">
+const FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@600;700&display=swap" rel="stylesheet">
 `;

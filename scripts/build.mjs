@@ -3,7 +3,6 @@
 // - 홈(index.html)의 승소사례 목록을 HTML에 미리 넣는다
 // - 분야별 페이지(/practice/…/)를 만든다 (내용은 scripts/practice.mjs)
 // - 변호사 소개 페이지(/lawyer/)를 만든다 (내용은 scripts/lawyer.mjs)
-// - 개인정보처리방침 페이지(/privacy/)를 만든다 (내용은 scripts/privacy.mjs)
 // - 노션 칼럼 표를 읽어 칼럼 페이지(/column/…/)와 RSS(/rss.xml)를 만든다
 // - sitemap.xml을 자동으로 만든다
 // 실행: node scripts/build.mjs  (Netlify가 배포할 때 자동 실행)
@@ -11,7 +10,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { AREAS, practicePage } from './practice.mjs';
 import { lawyerPage } from './lawyer.mjs';
-import { privacyPage, PRIVACY_DATE } from './privacy.mjs';
 
 const ROOT = process.cwd();
 const OUT = path.join(ROOT, 'dist');
@@ -391,7 +389,7 @@ function casePage(c, bodyHtml, related) {
 </main>
 <footer>
   <div>© ${new Date().getFullYear()} 법률사무소 강물 · 대표변호사 이혜인 · 경기 수원시 영통구 광교중앙로266번길 22, 4층 · 010-7419-6670</div>
-  <nav aria-label="이혜인 변호사 채널과 개인정보처리방침">${CHANNELS.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}<a href="/privacy/" style="color:rgba(255,255,255,.85);font-weight:500">개인정보처리방침</a></nav>
+  <nav aria-label="이혜인 변호사 채널과 개인정보처리방침">${CHANNELS.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}<a href="https://kangmul.co.kr/privacy" target="_blank" rel="noopener" style="color:rgba(255,255,255,.85);font-weight:500">개인정보처리방침</a></nav>
 </footer>
 <div class="mobile-bar" aria-label="빠른 상담">
   <a href="tel:${TEL}" class="mb-tel">전화 상담</a>
@@ -440,7 +438,7 @@ ${extraHead}<script type="application/ld+json">${jsonForScript(ld)}</script>
 ${body}
 <footer>
   <div>© ${new Date().getFullYear()} 법률사무소 강물 · 대표변호사 이혜인 · 경기 수원시 영통구 광교중앙로266번길 22, 4층 · 010-7419-6670</div>
-  <nav aria-label="이혜인 변호사 채널과 개인정보처리방침">${CHANNELS.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}<a href="/privacy/" style="color:rgba(255,255,255,.85);font-weight:500">개인정보처리방침</a></nav>
+  <nav aria-label="이혜인 변호사 채널과 개인정보처리방침">${CHANNELS.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}<a href="https://kangmul.co.kr/privacy" target="_blank" rel="noopener" style="color:rgba(255,255,255,.85);font-weight:500">개인정보처리방침</a></nav>
 </footer>
 <div class="mobile-bar" aria-label="빠른 상담">
   <a href="tel:${TEL}" class="mb-tel">전화 상담</a>
@@ -666,11 +664,6 @@ async function main() {
   await fs.writeFile(path.join(OUT, 'lawyer', 'index.html'), lawyerPage(cases, columns, { SITE, KAKAO, NAVER_BOOKING, TEL, esc, shell }));
   console.log('[build] 변호사 소개 페이지 생성');
 
-  // 개인정보처리방침 페이지
-  await fs.mkdir(path.join(OUT, 'privacy'), { recursive: true });
-  await fs.writeFile(path.join(OUT, 'privacy', 'index.html'), privacyPage({ SITE, TEL, shell }));
-  console.log('[build] 개인정보처리방침 페이지 생성');
-
   // 홈: 목록 미리 넣기 + 주소표
   let index = await fs.readFile(path.join(ROOT, 'index.html'), 'utf8');
   const PLACEHOLDER = '<div class="cases-loading">승소사례를 불러오는 중...</div>';
@@ -705,7 +698,6 @@ async function main() {
     ...(columns.length ? [{ loc: `${SITE}/column/`, priority: '0.8' }] : []),
     ...columns.map((c) => ({ loc: `${SITE}${c.url}`, priority: '0.8' })),
     ...cases.map((c) => ({ loc: `${SITE}${c.url}`, lastmod: (c.lastEdited || c.date || today).slice(0, 10), priority: '0.7' })),
-    { loc: `${SITE}/privacy/`, lastmod: PRIVACY_DATE, priority: '0.3' },
   ];
   const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
