@@ -89,6 +89,10 @@ async function loadBlocks(pageId) {
     blocks.push(...data.results);
     cursor = data.has_more ? data.next_cursor : undefined;
   } while (cursor);
+  // 표의 행은 표 블록의 하위 블록으로 따로 읽어야 한다
+  for (const b of blocks) {
+    if (b.type === 'table') b.table.children = await loadBlocks(b.id);
+  }
   return blocks;
 }
 
@@ -159,6 +163,22 @@ function richText(arr) {
   }).join('');
 }
 
+function renderTable(table) {
+  const rows = (table.children || []).filter((r) => r.type === 'table_row').map((r) => r.table_row.cells || []);
+  if (!rows.length) return '';
+  const row = (cells, isHead) => `<tr>${cells.map((cell, i) => {
+    const html = richText(cell);
+    const scope = isHead ? 'col' : table.has_row_header && i === 0 ? 'row' : '';
+    // 빈 칸은 제목 칸으로 표시하지 않는다
+    return scope && html.trim() ? `<th scope="${scope}">${html}</th>` : `<td>${html}</td>`;
+  }).join('')}</tr>`;
+  const head = table.has_column_header ? rows.slice(0, 1) : [];
+  const body = rows.slice(head.length);
+  return `<div class="table-wrap" role="region" aria-label="표" tabindex="0"><table>${
+    head.length ? `<thead>${row(head[0], true)}</thead>` : ''}${
+    body.length ? `<tbody>${body.map((cells) => row(cells, false)).join('')}</tbody>` : ''}</table></div>`;
+}
+
 async function downloadImage(url, dir, n) {
   try {
     const res = await fetch(url);
@@ -183,8 +203,17 @@ async function renderBlocks(c, dir) {
       const src = b.image.type === 'external' ? b.image.external.url : b.image.file.url;
       // 노션 업로드 이미지는 주소가 1시간 뒤 만료되므로 빌드 때 내려받아 함께 배포
       const local = b.image.type === 'file' ? await downloadImage(src, dir, img) : null;
-      const alt = `${c.title} 관련 자료${img > 1 ? ` ${img}` : ''}`;
-      out.push(`<figure><img src="${esc(local || src)}" alt="${esc(alt)}" loading="lazy"></figure>`);
+      // 노션 이미지 캡션에 "전화 상담"이라고 적으면, 누를 때 전화가 걸리는 배너가 된다
+      const caption = (b.image.caption || []).map((t) => t.plain_text || '').join('').replace(/\s+/g, '');
+      const isTel = caption === '전화상담';
+      const alt = isTel ? '법률사무소 강물 이혜인 변호사 전화 상담 010-7419-6670' : `${c.title} 관련 자료${img > 1 ? ` ${img}` : ''}`;
+      const tag = `<img src="${esc(local || src)}" alt="${esc(alt)}" loading="lazy">`;
+      out.push(`<figure>${isTel ? `<a href="tel:${TEL}">${tag}</a>` : tag}</figure>`);
+      continue;
+    }
+    if (b.type === 'table') {
+      const table = renderTable(b.table);
+      if (table) out.push(table);
       continue;
     }
     const rt = b[b.type]?.rich_text;
@@ -212,7 +241,7 @@ const CASE_CSS = `
 body{font-family:'Noto Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:var(--ink);background:#fff;-webkit-font-smoothing:antialiased}
 a{color:inherit}
 .top{position:sticky;top:0;z-index:50;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 32px;background:rgba(255,255,255,.97);border-bottom:1px solid var(--rule)}
-.top img{height:24px;display:block}
+.top img{box-sizing:content-box;height:17px;width:auto;padding:3.5px 0;display:block}
 .top-cta{font-size:13px;font-weight:500;color:#fff;background:var(--accent);padding:9px 18px;border-radius:2px;text-decoration:none}
 main{max-width:760px;margin:0 auto;padding:40px 24px 80px}
 .crumb{font-size:12px;color:var(--faint);margin-bottom:28px}
@@ -231,6 +260,11 @@ h1{font-family:'Noto Serif KR',serif;font-size:30px;font-weight:700;line-height:
 .body figure{margin:0 0 16px}.body img{width:100%;display:block;border-radius:4px}
 .body a{color:var(--accent)}
 .body code{background:#f4f4f4;padding:2px 6px;border-radius:3px;font-size:13px}
+.body .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:16px 0 20px}
+.body table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.7}
+.body th,.body td{min-width:96px;padding:10px 14px;border:1px solid var(--rule);text-align:left;vertical-align:top;white-space:pre-line}
+.body th{font-weight:500;color:var(--ink);background:var(--bg)}
+.body thead th,.body thead td{color:var(--accent);background:var(--accent-light)}
 .cta{margin-top:56px;padding:32px 24px;background:var(--bg);border-radius:4px;text-align:center}
 .cta p{font-size:17px;font-weight:500;margin-bottom:6px}.cta small{display:block;font-size:13px;color:var(--muted);margin-bottom:20px}
 .cta-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
@@ -321,7 +355,7 @@ function casePage(c, bodyHtml, related) {
 </head>
 <body>
 <header class="top">
-  <a href="/" aria-label="법률사무소 강물 이혜인 변호사 홈"><img src="/assets/logo-color.png" alt="법률사무소 강물"></a>
+  <a href="/" aria-label="법률사무소 강물 이혜인 변호사 홈"><img src="/assets/logo-color.png" alt="법률사무소 강물" width="109" height="17"></a>
   <a href="/#contact" class="top-cta">상담 예약</a>
 </header>
 <main>
@@ -395,7 +429,7 @@ function shell({ title, desc, url, ogType = 'website', ld, body, extraCss = '' }
 </head>
 <body>
 <header class="top">
-  <a href="/" aria-label="법률사무소 강물 이혜인 변호사 홈"><img src="/assets/logo-color.png" alt="법률사무소 강물"></a>
+  <a href="/" aria-label="법률사무소 강물 이혜인 변호사 홈"><img src="/assets/logo-color.png" alt="법률사무소 강물" width="109" height="17"></a>
   <a href="/#contact" class="top-cta">상담 예약</a>
 </header>
 ${body}
@@ -421,7 +455,6 @@ function columnPage(c, bodyHtml, related) {
     {
       '@context': 'https://schema.org', '@type': 'Article',
       headline: clip(c.title, 110), description: desc,
-      ...(c.date ? { datePublished: c.date } : {}), ...(c.lastEdited ? { dateModified: c.lastEdited } : {}),
       mainEntityOfPage: url, image: c.image ? `${url}${c.image}` : `${SITE}/og-image.jpg`, inLanguage: 'ko',
       author: { '@type': 'Person', '@id': `${SITE}/#hyein-lee`, name: '이혜인', jobTitle: '대표변호사', url: `${SITE}/` },
       publisher: { '@type': 'LegalService', '@id': `${SITE}/#organization`, name: '법률사무소 강물', url: `${SITE}/` },
@@ -436,14 +469,14 @@ function columnPage(c, bodyHtml, related) {
     },
   ];
   const rel = related.length
-    ? `<section class="related"><h2>다른 칼럼</h2>${related.map((r) => `<a href="${r.url}"><span>${esc(r.title)}</span><span>${esc(formatDate(r.date))}</span></a>`).join('')}<a class="more" href="/column/">칼럼 전체 보기 →</a></section>`
+    ? `<section class="related"><h2>다른 칼럼</h2>${related.map((r) => `<a href="${r.url}"><span>${esc(r.title)}</span><span>${esc(r.categories.join(' · '))}</span></a>`).join('')}<a class="more" href="/column/">칼럼 전체 보기 →</a></section>`
     : `<a class="more" href="/column/">칼럼 전체 보기 →</a>`;
   const body = `<main>
   <nav class="crumb" aria-label="현재 위치"><a href="/">홈</a> › <a href="/column/">칼럼</a> › ${esc(c.title)}</nav>
   <article>
     ${c.categories.length ? `<span class="tag">${esc(c.categories.join(' · '))}</span>` : ''}
     <h1>${esc(c.title)}</h1>
-    <div class="date">${esc(formatDateLong(c.date))} · 이혜인 변호사</div>
+    <div class="date">이혜인 변호사</div>
     ${c.summary ? `<p class="summary">${esc(c.summary)}</p>` : ''}
     <div class="body">
       ${bodyHtml}
@@ -473,13 +506,13 @@ function columnListPage(cols) {
   const desc = '수원 법률사무소 강물 이혜인 대표변호사가 형사·민사·이혼 사건에서 자주 받는 질문을 정리한 칼럼입니다.';
   const ld = {
     '@context': 'https://schema.org', '@type': 'CollectionPage', name: '이혜인 변호사 칼럼', description: desc, url, inLanguage: 'ko',
-    hasPart: cols.slice(0, 30).map((c) => ({ '@type': 'Article', headline: clip(c.title, 110), url: `${SITE}${c.url}`, ...(c.date ? { datePublished: c.date } : {}) })),
+    hasPart: cols.slice(0, 30).map((c) => ({ '@type': 'Article', headline: clip(c.title, 110), url: `${SITE}${c.url}` })),
   };
   const body = `<main class="clist">
   <nav class="crumb" aria-label="현재 위치"><a href="/">홈</a> › 칼럼</nav>
   <h1>이혜인 변호사 칼럼</h1>
   <p class="summary">${esc(desc)}</p>
-  ${cols.map((c) => `<a class="crow" href="${c.url}"><span class="ct">${esc(c.title)}${c.summary ? `<small>${esc(c.summary)}</small>` : ''}</span><span class="cm">${esc(c.categories.join(' · '))}<br>${esc(formatDate(c.date))}</span></a>`).join('\n  ')}
+  ${cols.map((c) => `<a class="crow" href="${c.url}"><span class="ct">${esc(c.title)}${c.summary ? `<small>${esc(c.summary)}</small>` : ''}</span><span class="cm">${esc(c.categories.join(' · '))}</span></a>`).join('\n  ')}
 </main>`;
   const css = `.crow{display:flex;justify-content:space-between;gap:20px;padding:20px 0;border-bottom:1px solid var(--rule);text-decoration:none}
 .clist h1+.summary+.crow{border-top:1px solid var(--rule)}
@@ -589,7 +622,7 @@ async function main() {
   const cused = new Set();
   for (const c of columns) {
     let slug = (c.slugWish || '').normalize('NFC').replace(/\s+/g, '-').replace(/[^0-9A-Za-z가-힣-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
-    if (!slug) slug = `${c.date || 'column'}-${nid(c.id).slice(-8)}`;
+    if (!slug) slug = `column-${nid(c.id).slice(-8)}`;
     while (cused.has(slug)) slug += '-2';
     cused.add(slug);
     c.slug = slug;
@@ -641,9 +674,10 @@ async function main() {
 
   // RSS (네이버 서치어드바이저 제출용): 칼럼 + 승소사례 최신 50개
   const feed = [
-    ...columns.map((c) => ({ title: c.title, url: c.url, date: c.date, desc: c.summary || c.title })),
-    ...cases.map((c) => ({ title: `${c.title} - ${c.result}`, url: c.url, date: c.date, desc: c.summary || c.title })),
-  ].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 50);
+    // 칼럼은 게시 날짜를 공개하지 않으므로 날짜 없이 맨 앞에 둔다
+    ...columns.map((c) => ({ title: c.title, url: c.url, desc: c.summary || c.title })),
+    ...cases.map((c) => ({ title: `${c.title} - ${c.result}`, url: c.url, date: c.date, desc: c.summary || c.title })).sort((a, b) => (b.date || '').localeCompare(a.date || '')),
+  ].slice(0, 50);
   await fs.writeFile(path.join(OUT, 'rss.xml'), rssXml(feed));
 
   // sitemap.xml
@@ -651,13 +685,13 @@ async function main() {
   const urls = [
     { loc: `${SITE}/`, lastmod: today, priority: '1.0' },
     ...AREAS.map((a) => ({ loc: `${SITE}/practice/${a.key}/`, lastmod: today, priority: '0.9' })),
-    ...(columns.length ? [{ loc: `${SITE}/column/`, lastmod: (columns[0].lastEdited || today).slice(0, 10), priority: '0.8' }] : []),
-    ...columns.map((c) => ({ loc: `${SITE}${c.url}`, lastmod: (c.lastEdited || c.date || today).slice(0, 10), priority: '0.8' })),
+    ...(columns.length ? [{ loc: `${SITE}/column/`, priority: '0.8' }] : []),
+    ...columns.map((c) => ({ loc: `${SITE}${c.url}`, priority: '0.8' })),
     ...cases.map((c) => ({ loc: `${SITE}${c.url}`, lastmod: (c.lastEdited || c.date || today).slice(0, 10), priority: '0.7' })),
   ];
   const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((u) => `  <url><loc>${u.loc}</loc><lastmod>${u.lastmod}</lastmod><priority>${u.priority}</priority></url>`).join('\n')}
+${urls.map((u) => `  <url><loc>${u.loc}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}<priority>${u.priority}</priority></url>`).join('\n')}
 </urlset>
 `;
   await fs.writeFile(path.join(OUT, 'sitemap.xml'), sitemap);
