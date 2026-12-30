@@ -29,8 +29,6 @@
   "name": "법률사무소 강물",
   "alternateName": [
     "법률사무소 강물 이혜인 대표변호사",
-    "이혜인 변호사",
-    "이혜인변호사",
     "법률사무소강물"
   ],
   "url": "https://hyeinlaw.com/",
@@ -135,8 +133,12 @@
     "@type": "Person",
     "@id": "https://hyeinlaw.com/#hyein-lee",
     "name": "이혜인",
+    "alternateName": [
+      "이혜인 변호사",
+      "이혜인변호사"
+    ],
     "jobTitle": "대표변호사",
-    "url": "https://hyeinlaw.com/",
+    "url": "https://hyeinlaw.com/lawyer/",
     "image": "https://hyeinlaw.com/assets/lee-hyein-profile.jpg",
     "sameAs": [
       "https://blog.naver.com/zplateead43",
@@ -152,6 +154,62 @@
     ],
     "worksFor": {
       "@id": "https://hyeinlaw.com/#organization"
+    },
+    "hasOccupation": [
+      {
+        "@type": "Role",
+        "roleName": "현재",
+        "hasOccupation": {
+          "@type": "Occupation",
+          "name": "법률사무소 강물 대표변호사"
+        }
+      },
+      {
+        "@type": "Role",
+        "roleName": "현재",
+        "hasOccupation": {
+          "@type": "Occupation",
+          "name": "대법원 국선변호인"
+        }
+      },
+      {
+        "@type": "Role",
+        "roleName": "현재",
+        "hasOccupation": {
+          "@type": "Occupation",
+          "name": "경기도 고문변호사"
+        }
+      },
+      {
+        "@type": "Role",
+        "roleName": "현재",
+        "hasOccupation": {
+          "@type": "Occupation",
+          "name": "동국대학교 법과대학 민사소송법 대우교수"
+        }
+      },
+      {
+        "@type": "Role",
+        "roleName": "현재",
+        "hasOccupation": {
+          "@type": "Occupation",
+          "name": "서울남대문경찰서 정보공개자문위원"
+        }
+      }
+    ],
+    "alumniOf": [
+      {
+        "@type": "CollegeOrUniversity",
+        "name": "동국대학교"
+      },
+      {
+        "@type": "CollegeOrUniversity",
+        "name": "전남대학교 법학전문대학원"
+      }
+    ],
+    "hasCredential": {
+      "@type": "EducationalOccupationalCredential",
+      "name": "제11회 변호사시험 합격(2022년)"
     }
   }
 }
@@ -344,6 +402,7 @@ section { padding: 100px 80px; }
 .practice-desc { font-size: 13px; line-height: 1.85; color: var(--muted); font-weight: 300; }
 a.practice-card { display: block; color: inherit; text-decoration: none; }
 .practice-more { display: inline-block; margin-top: 18px; font-size: 13px; font-weight: 500; color: var(--accent); }
+a.practice-more { margin-top: 0; font-size: 14px; text-decoration: none; }
 
 /* CASES */
 #cases { background: var(--white); }
@@ -403,9 +462,11 @@ a.practice-card { display: block; color: inherit; text-decoration: none; }
 
 footer { background: #0A0A0A; color: rgba(255,255,255,0.2); padding: 28px 80px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; flex-wrap: wrap; gap: 12px; }
 
-/* REVEAL */
-.reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.75s cubic-bezier(0.16,1,0.3,1), transform 0.75s cubic-bezier(0.16,1,0.3,1); }
-.reveal.in { opacity: 1; transform: none; }
+/* 첫 화면 사진: 처음부터 보이는 상태에서 아주 천천히 제자리로 (스크롤 등장 효과는 assets/reveal.js) */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .hero-bg { animation: heroSettle 7s cubic-bezier(0.2,0.6,0.2,1); }
+}
+@keyframes heroSettle { from { transform: scale(1.08); } to { transform: none; } }
 
 @media (max-width: 900px) {
   nav { padding: 0 20px; }
@@ -513,10 +574,10 @@ a.case-row { color: inherit; text-decoration: none; }
   <div class="hero-bg"></div>
   <div class="hero-overlay"></div>
   <div class="hero-content">
-    <p class="hero-en reveal">Law Firm Kangmul</p>
-    <h1 class="hero-title reveal">의뢰인의 권리를<br>끝까지 지킵니다.</h1>
-    <p class="hero-en-sub reveal">법률적 분쟁 앞에서 혼자 싸우지 않아도 됩니다.<br>대법원 국선변호인, 경기도 고문변호사로서 쌓은 경험으로<br>최선의 결과를 만들어드립니다.</p>
-    <div class="hero-actions reveal">
+    <p class="hero-en">Law Firm Kangmul</p>
+    <h1 class="hero-title">의뢰인의 권리를<br>끝까지 지킵니다.</h1>
+    <p class="hero-en-sub">법률적 분쟁 앞에서 혼자 싸우지 않아도 됩니다.<br>대법원 국선변호인, 경기도 고문변호사로서 쌓은 경험으로<br>최선의 결과를 만들어드립니다.</p>
+    <div class="hero-actions">
       <a href="https://pf.kakao.com/_xbGxbxgn" class="btn-kakao" target="_blank" rel="noopener">카카오톡 상담</a>
       <a href="https://booking.naver.com/booking/6/bizes/1549404" class="btn-naver" target="_blank" rel="noopener">네이버 예약</a>
       <a href="#cases" class="btn-outline">승소사례 보기</a>
@@ -531,22 +592,20 @@ a.case-row { color: inherit; text-decoration: none; }
 <!-- 실적 배너 -->
 <!-- ABOUT -->
 <section id="about">
-  <p class="section-label reveal">변호사 소개</p>
-  <h2 class="section-title reveal">이혜인 대표변호사</h2>
+  <p class="section-label">변호사 소개</p>
+  <h2 class="section-title">이혜인 대표변호사</h2>
   <div class="about-grid">
-    <div class="about-portrait reveal">
+    <div class="about-portrait">
       <img src="/assets/lee-hyein-profile.jpg" alt="이혜인 변호사">
     </div>
     <div>
-      <h3 class="about-name reveal">이혜인</h3>
-      <p class="about-office reveal">법률사무소 강물 대표변호사</p>
-      <p class="about-role reveal">형사 · 민사 · 가사 전문</p>
-      <p class="about-desc reveal">의뢰인 한 분 한 분의 사건을 처음부터 끝까지 직접 담당합니다.<br>현 동국대 민사소송법 교수의 노하우로, 가장 현실적이고 확실한 해결책을 찾아드리겠습니다.</p>
-      <div class="career-section reveal">
+      <h3 class="about-name">이혜인</h3>
+      <p class="about-office">법률사무소 강물 대표변호사</p>
+      <p class="about-role">형사 · 민사 · 가사 전문</p>
+      <p class="about-desc">의뢰인 한 분 한 분의 사건을 처음부터 끝까지 직접 담당합니다.<br>현 동국대 민사소송법 교수의 노하우로, 가장 현실적이고 확실한 해결책을 찾아드리겠습니다.</p>
+      <div class="career-section">
         <p class="career-section-title">경력 및 약력</p>
         <ul class="career-list">
-          <li class="career-item"><div class="career-dot"></div><span>前 법무법인 동감 변호사</span></li>
-          <li class="career-item"><div class="career-dot"></div><span>前 법무법인 부유 변호사</span></li>
           <li class="career-item"><div class="career-dot"></div><span class="career-current">現 법률사무소 강물 대표변호사</span></li>
           <li class="career-item"><div class="career-dot"></div><span class="career-current">現 대법원 국선변호인</span></li>
           <li class="career-item"><div class="career-dot"></div><span class="career-current">現 경기도 고문변호사</span></li>
@@ -554,7 +613,7 @@ a.case-row { color: inherit; text-decoration: none; }
           <li class="career-item"><div class="career-dot"></div><span class="career-current">現 서울남대문경찰서 정보공개자문위원</span></li>
         </ul>
       </div>
-      <div class="career-section reveal">
+      <div class="career-section">
         <p class="career-section-title">소송수행 · 법률자문</p>
         <ul class="career-list">
           <li class="career-item"><div class="career-dot"></div><span>주식회사 결이다른사람들</span></li>
@@ -562,28 +621,29 @@ a.case-row { color: inherit; text-decoration: none; }
           <li class="career-item"><div class="career-dot"></div><span>주식회사 헤센화인</span></li>
         </ul>
       </div>
+      <a class="practice-more" href="/lawyer/">이혜인 변호사 소개 자세히 보기 →</a>
     </div>
   </div>
 </section>
 
 <!-- PRACTICE -->
 <section id="practice">
-  <p class="section-label reveal">전문분야</p>
-  <h2 class="section-title reveal">어떤 문제든<br>함께하겠습니다.</h2>
+  <p class="section-label">전문분야</p>
+  <h2 class="section-title">어떤 문제든<br>함께하겠습니다.</h2>
   <div class="practice-grid">
-    <a class="practice-card reveal" href="/practice/criminal/">
+    <a class="practice-card" href="/practice/criminal/">
       <p class="practice-num">01</p>
       <h3 class="practice-name">형사사건</h3>
       <p class="practice-desc">고소·고발 대리, 피의자 변호, 수사 단계 법률 조력. 대법원 국선변호인 경험을 바탕으로 빠르고 정확하게 대응합니다.</p>
       <span class="practice-more">자세히 보기 →</span>
     </a>
-    <a class="practice-card reveal" href="/practice/civil/">
+    <a class="practice-card" href="/practice/civil/">
       <p class="practice-num">02</p>
       <h3 class="practice-name">민사소송</h3>
       <p class="practice-desc">계약 분쟁, 손해배상, 부동산, 채권·채무 소송 및 조정. 동국대 민사소송법 교수 경력의 깊은 전문성으로 승소를 이끕니다.</p>
       <span class="practice-more">자세히 보기 →</span>
     </a>
-    <a class="practice-card reveal" href="/practice/divorce/">
+    <a class="practice-card" href="/practice/divorce/">
       <p class="practice-num">03</p>
       <h3 class="practice-name">가사·이혼</h3>
       <p class="practice-desc">이혼, 양육권, 재산분할, 상속 분쟁. 감정적으로 어려운 시간, 법률적으로 가장 유리한 결과를 위해 끝까지 함께합니다.</p>
@@ -594,10 +654,10 @@ a.case-row { color: inherit; text-decoration: none; }
 
 <!-- CASES -->
 <section id="cases">
-  <p class="section-label reveal">승소사례</p>
-  <h2 class="section-title reveal">실제 결과로<br>증명합니다.</h2>
-  <p class="section-body reveal">모든 사례는 의뢰인의 동의 하에 공개하며, 개인정보는 익명 처리합니다.</p>
-  <div class="cases-filter reveal" id="filterBtns">
+  <p class="section-label">승소사례</p>
+  <h2 class="section-title">실제 결과로<br>증명합니다.</h2>
+  <p class="section-body">모든 사례는 의뢰인의 동의 하에 공개하며, 개인정보는 익명 처리합니다.</p>
+  <div class="cases-filter" id="filterBtns">
     <button class="filter-btn active" data-filter="all">전체</button>
     <button class="filter-btn" data-filter="형사">형사</button>
     <button class="filter-btn" data-filter="민사">민사</button>
@@ -618,29 +678,29 @@ a.case-row { color: inherit; text-decoration: none; }
 
 <!-- CONTACT -->
 <section id="contact">
-  <p class="section-label reveal">상담 신청</p>
-  <h2 class="section-title reveal" style="color:#fff;">철저한 비밀유지를<br>약속드립니다.</h2>
-  <p class="section-body reveal" style="color:rgba(255,255,255,0.4);">카카오톡·네이버 예약·전화로 사건 경위를 간단히 말씀해주시면 신속하게 검토 후 연락드립니다.</p>
+  <p class="section-label">상담 신청</p>
+  <h2 class="section-title" style="color:#fff;">철저한 비밀유지를<br>약속드립니다.</h2>
+  <p class="section-body" style="color:rgba(255,255,255,0.4);">카카오톡·네이버 예약·전화로 사건 경위를 간단히 말씀해주시면 신속하게 검토 후 연락드립니다.</p>
   <div class="contact-grid">
     <div>
-      <div class="contact-item reveal">
+      <div class="contact-item">
         <p class="contact-label">빠른 상담</p>
         <a href="https://pf.kakao.com/_xbGxbxgn" class="kakao-btn" target="_blank" rel="noopener">카카오톡 상담</a>
         <a href="https://booking.naver.com/booking/6/bizes/1549404" class="naver-btn" target="_blank" rel="noopener">네이버 예약</a>
       </div>
-      <div class="contact-item reveal">
+      <div class="contact-item">
         <p class="contact-label">전화 상담</p>
         <p class="contact-value">
           <a href="tel:01074196670" style="color:inherit;text-decoration:none;">010-7419-6670</a><br>
           <span style="font-size:13px;color:rgba(255,255,255,0.3)">평일 09:00 – 18:00</span>
         </p>
       </div>
-      <div class="contact-item reveal">
+      <div class="contact-item">
         <p class="contact-label">이메일</p>
         <p class="contact-value"><a href="mailto:hayden7321@naver.com" style="color:inherit;text-decoration:none;">hayden7321@naver.com</a></p>
       </div>
     </div>
-    <div class="reveal">
+    <div>
       <div class="map-box">
         <strong>법률사무소 강물 (주사무소)</strong>
         <p>경기 수원시 영통구<br>광교중앙로266번길 22, 4층</p>
@@ -884,15 +944,8 @@ async function fetchCaseBlocks(pageId) {
   return data.results || [];
 }
 
-/* REVEAL */
-const io = new IntersectionObserver(entries => {
-  entries.forEach((e,i) => {
-    if(e.isIntersecting) { setTimeout(()=>e.target.classList.add('in'), i*70); io.unobserve(e.target); }
-  });
-}, {threshold:0.1});
-document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
-
 fetchCases();
 </script>
+<script src="/assets/reveal.js" defer></script>
 </body>
 </html>
