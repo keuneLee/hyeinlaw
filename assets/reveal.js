@@ -10,7 +10,7 @@
 
   // 제목과 문단: 아래에서 위로
   const TEXT = [
-    '.section-label', '.section-title', '.section-body', '.about-name', '.about-office', '.about-role', '.about-desc',
+    '.section-label', '.section-title', '.section-body', '.about-portrait', '.about-name', '.about-office', '.about-role', '.about-desc',
     '.career-section-title', '.about-grid a.practice-more', '.cases-filter', '.prep-box',   // 홈
     '.p-sec > h2', '.p-sec > h3',                                                           // 변호사 소개
     '.sec > h2', '.sec > h3', '.sec > .more', '.call .sec > div:first-child',               // 분야
@@ -23,15 +23,14 @@
     '.ways > div', '.types > li', '.cases > a', '.faq > details',
     '.related > a',
   ].join(',');
-  const PHOTO = '.about-portrait';   // 홈 변호사 사진: 위에서 아래로 천천히 드러남
   // 상담 버튼이 든 것은 투명하게 만들지 않고 움직이기만 한다 (늘 보이고 눌리게)
   const CONSULT = 'a[href^="tel:"],a[href*="pf.kakao.com"],a[href*="booking.naver.com"]';
 
   const EDGE = 64;        // 화면 아래 끝에서 이만큼 올라오면 나타남 (가장 짧은 바닥글보다 작아야 함)
   const STEP = 80;        // 차례로 나타나는 간격(ms)
   const MAX_WAIT = 480;   // 한꺼번에 많이 나타날 때 기다리는 최대 시간(ms)
-  const TIME = 850, PHOTO_TIME = 1500;
-  const CLASSES = ['rv', 'rv-item', 'rv-solid', 'rv-photo', 'rv-in'];
+  const TIME = 850;
+  const CLASSES = ['rv', 'rv-item', 'rv-solid', 'rv-in'];
 
   const style = document.createElement('style');
   style.textContent = `@media screen and (prefers-reduced-motion: no-preference){
@@ -39,11 +38,6 @@
 .rv.rv-item{transform:translateY(40px) scale(.98)}
 .rv.rv-solid{opacity:1;transform:translateY(20px)}
 .rv.rv-in{opacity:1;transform:none;transition:opacity ${TIME}ms cubic-bezier(.22,.8,.3,1),transform ${TIME}ms cubic-bezier(.16,1,.3,1);transition-delay:var(--rv-wait,0ms)}
-.rv-photo{position:relative}
-.rv-photo::after{content:'';position:absolute;inset:-1px;background:#fff;transform-origin:center bottom}
-.rv-photo img{transform:scale(1.12)}
-.rv-photo.rv-in::after{transform:scaleY(0);transition:transform ${PHOTO_TIME}ms cubic-bezier(.65,0,.2,1)}
-.rv-photo.rv-in img{transform:none;transition:transform ${PHOTO_TIME}ms cubic-bezier(.2,.7,.2,1)}
 }`;
 
   const done = new WeakSet();   // 한 번 보인 요소
@@ -55,36 +49,28 @@
   let nextAt = 0;
   function show(el, animate) {
     io.unobserve(el);
-    photoIo.unobserve(el);
     markSeen(el);
     if (!animate) { clear(el); return; }
-    const isPhoto = el.classList.contains('rv-photo');
-    let wait = 0;
-    if (!isPhoto) {
-      const now = performance.now();
-      wait = Math.min(Math.max(nextAt - now, 0), MAX_WAIT);
-      nextAt = now + wait + STEP;
-      el.style.setProperty('--rv-wait', `${Math.round(wait)}ms`);
-    }
+    const now = performance.now();
+    const wait = Math.min(Math.max(nextAt - now, 0), MAX_WAIT);
+    nextAt = now + wait + STEP;
+    el.style.setProperty('--rv-wait', `${Math.round(wait)}ms`);
     el.classList.add('rv-in');
     // 끝나면 흔적을 지워 원래의 마우스 올림 효과 등이 그대로 동작하게 한다
-    setTimeout(() => clear(el), wait + (isPhoto ? PHOTO_TIME : TIME) + 60);
+    setTimeout(() => clear(el), wait + TIME + 60);
   }
 
   // 위쪽 여백을 크게 두어, 한 번에 지나친 요소도 빠짐없이 알림을 받는다
-  const watch = (edge) => new IntersectionObserver((entries) => {
+  const io = new IntersectionObserver((entries) => {
     for (const e of entries) if (e.isIntersecting) show(e.target, e.boundingClientRect.bottom > 0);
-  }, { rootMargin: `1000000px 0px -${edge} 0px` });
-  const io = watch(`${EDGE}px`);
-  const photoIo = watch('18%');   // 사진은 조금 더 올라온 뒤에 시작해야 드러나는 모습이 보인다
+  }, { rootMargin: `1000000px 0px -${EDGE}px 0px` });
 
   function scan(root) {
-    const found = [...root.querySelectorAll(`${TEXT},${ITEM},${PHOTO}`)].filter((el) => !done.has(el) && !el.classList.contains('rv') && !el.classList.contains('rv-photo'));
+    const found = [...root.querySelectorAll(`${TEXT},${ITEM}`)].filter((el) => !done.has(el) && !el.classList.contains('rv'));
     // 위치를 먼저 모두 잰 뒤에 숨긴다
     const below = found.map((el) => el.getBoundingClientRect().top >= innerHeight);
     found.forEach((el, i) => {
       if (!below[i] || seenRows.has(rowKey(el))) { markSeen(el); return; }
-      if (el.matches(PHOTO)) { el.classList.add('rv-photo'); photoIo.observe(el); return; }
       el.classList.add('rv');
       if (el.querySelector(CONSULT)) el.classList.add('rv-solid');
       else if (el.matches(ITEM)) el.classList.add('rv-item');
