@@ -2,12 +2,14 @@
 // - 노션 승소사례 DB를 읽어 사례별 개별 페이지(/cases/…/)를 미리 만든다 (검색엔진·AI가 읽을 수 있게)
 // - 홈(index.html)의 승소사례 목록을 HTML에 미리 넣는다
 // - 분야별 페이지(/practice/…/)를 만든다 (내용은 scripts/practice.mjs)
+// - 변호사 소개 페이지(/lawyer/)를 만든다 (내용은 scripts/lawyer.mjs)
 // - 노션 칼럼 표를 읽어 칼럼 페이지(/column/…/)와 RSS(/rss.xml)를 만든다
 // - sitemap.xml을 자동으로 만든다
 // 실행: node scripts/build.mjs  (Netlify가 배포할 때 자동 실행)
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { AREAS, practicePage } from './practice.mjs';
+import { lawyerPage } from './lawyer.mjs';
 
 const ROOT = process.cwd();
 const OUT = path.join(ROOT, 'dist');
@@ -272,7 +274,7 @@ h1{font-family:'Noto Serif KR',serif;font-size:30px;font-weight:700;line-height:
 .btn-kakao{background:#FEE500;color:#1A1A1A}.btn-naver{background:#03C75A;color:#fff}.btn-tel{background:var(--accent);color:#fff}
 .lawyer{display:flex;gap:20px;align-items:center;margin-top:48px;padding-top:32px;border-top:1px solid var(--rule)}
 .lawyer img{width:84px;height:84px;border-radius:50%;object-fit:cover;object-position:center top;flex-shrink:0}
-.lawyer strong{display:block;font-size:16px;margin-bottom:4px}.lawyer span{font-size:13px;color:var(--muted);line-height:1.7}
+.lawyer strong{display:block;font-size:16px;margin-bottom:4px}.lawyer strong a{text-decoration:none}.lawyer span{font-size:13px;color:var(--muted);line-height:1.7}
 .related{margin-top:56px}
 .related h2{font-size:18px;margin-bottom:12px}
 .related a{display:flex;justify-content:space-between;gap:16px;padding:16px 0;border-bottom:1px solid var(--rule);text-decoration:none;font-size:15px}
@@ -308,7 +310,7 @@ function casePage(c, bodyHtml, related) {
       mainEntityOfPage: url,
       image: `${SITE}/og-image.jpg`,
       inLanguage: 'ko',
-      author: { '@type': 'Person', '@id': `${SITE}/#hyein-lee`, name: '이혜인', jobTitle: '대표변호사', url: `${SITE}/` },
+      author: { '@type': 'Person', '@id': `${SITE}/#hyein-lee`, name: '이혜인', jobTitle: '대표변호사', url: `${SITE}/lawyer/` },
       publisher: { '@type': 'LegalService', '@id': `${SITE}/#organization`, name: '법률사무소 강물', url: `${SITE}/` },
     },
     {
@@ -401,7 +403,7 @@ function casePage(c, bodyHtml, related) {
 
 const AREA_OF = { 형사: ['criminal', '형사사건'], 민사: ['civil', '민사소송'], 가사: ['divorce', '이혼·가사'], 이혼: ['divorce', '이혼·가사'] };
 
-function shell({ title, desc, url, ogType = 'website', ld, body, extraCss = '' }) {
+function shell({ title, desc, url, ogType = 'website', ld, body, extraCss = '', extraHead = '' }) {
   return `<!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -424,7 +426,7 @@ function shell({ title, desc, url, ogType = 'website', ld, body, extraCss = '' }
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#2B4C7E">
 <link rel="icon" type="image/x-icon" href="/assets/favicon.ico">
-<script type="application/ld+json">${jsonForScript(ld)}</script>
+${extraHead}<script type="application/ld+json">${jsonForScript(ld)}</script>
 <style>${CASE_CSS}${extraCss}</style>
 </head>
 <body>
@@ -456,7 +458,7 @@ function columnPage(c, bodyHtml, related) {
       '@context': 'https://schema.org', '@type': 'Article',
       headline: clip(c.title, 110), description: desc,
       mainEntityOfPage: url, image: c.image ? `${url}${c.image}` : `${SITE}/og-image.jpg`, inLanguage: 'ko',
-      author: { '@type': 'Person', '@id': `${SITE}/#hyein-lee`, name: '이혜인', jobTitle: '대표변호사', url: `${SITE}/` },
+      author: { '@type': 'Person', '@id': `${SITE}/#hyein-lee`, name: '이혜인', jobTitle: '대표변호사', url: `${SITE}/lawyer/` },
       publisher: { '@type': 'LegalService', '@id': `${SITE}/#organization`, name: '법률사무소 강물', url: `${SITE}/` },
     },
     {
@@ -492,7 +494,7 @@ function columnPage(c, bodyHtml, related) {
     </div>
     <div class="lawyer">
       <img src="/assets/lee-hyein-profile.jpg" alt="이혜인 변호사" loading="lazy">
-      <div><strong>이혜인 변호사</strong><span>법률사무소 강물 대표변호사<br>동국대학교 법과대학 민사소송법 대우교수 · 경기도 고문변호사 · 대법원 국선변호인</span></div>
+      <div><strong><a href="/lawyer/">이혜인 변호사</a></strong><span>법률사무소 강물 대표변호사<br>동국대학교 법과대학 민사소송법 대우교수 · 경기도 고문변호사 · 대법원 국선변호인</span></div>
     </div>
     ${area ? `<a class="more" href="/practice/${area[0]}/">${esc(area[1])} 안내·자주 묻는 질문 보기 →</a>` : ''}
   </article>
@@ -655,6 +657,11 @@ async function main() {
   }
   console.log(`[build] 분야 페이지 ${AREAS.length}개 생성`);
 
+  // 변호사 소개 페이지
+  await fs.mkdir(path.join(OUT, 'lawyer'), { recursive: true });
+  await fs.writeFile(path.join(OUT, 'lawyer', 'index.html'), lawyerPage(cases, columns, { SITE, KAKAO, NAVER_BOOKING, TEL, esc, shell }));
+  console.log('[build] 변호사 소개 페이지 생성');
+
   // 홈: 목록 미리 넣기 + 주소표
   let index = await fs.readFile(path.join(ROOT, 'index.html'), 'utf8');
   const PLACEHOLDER = '<div class="cases-loading">승소사례를 불러오는 중...</div>';
@@ -672,18 +679,19 @@ async function main() {
   index = index.split('<!--COLUMN_NAV_M-->').join(columns.length ? '<a href="/column/">칼럼</a>' : '');
   await fs.writeFile(path.join(OUT, 'index.html'), index);
 
-  // RSS (네이버 서치어드바이저 제출용): 칼럼 + 승소사례 최신 50개
+  // RSS (네이버 서치어드바이저 제출용): 공개된 칼럼과 승소사례 전체
   const feed = [
     // 칼럼은 게시 날짜를 공개하지 않으므로 날짜 없이 맨 앞에 둔다
     ...columns.map((c) => ({ title: c.title, url: c.url, desc: c.summary || c.title })),
     ...cases.map((c) => ({ title: `${c.title} - ${c.result}`, url: c.url, date: c.date, desc: c.summary || c.title })).sort((a, b) => (b.date || '').localeCompare(a.date || '')),
-  ].slice(0, 50);
+  ];
   await fs.writeFile(path.join(OUT, 'rss.xml'), rssXml(feed));
 
   // sitemap.xml
   const today = new Date().toISOString().slice(0, 10);
   const urls = [
     { loc: `${SITE}/`, lastmod: today, priority: '1.0' },
+    { loc: `${SITE}/lawyer/`, lastmod: today, priority: '0.9' },
     ...AREAS.map((a) => ({ loc: `${SITE}/practice/${a.key}/`, lastmod: today, priority: '0.9' })),
     ...(columns.length ? [{ loc: `${SITE}/column/`, priority: '0.8' }] : []),
     ...columns.map((c) => ({ loc: `${SITE}${c.url}`, priority: '0.8' })),
