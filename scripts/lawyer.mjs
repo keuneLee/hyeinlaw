@@ -8,7 +8,6 @@ const INTRO = '이혜인 변호사는 경기 수원시 광교에 있는 법률�
 const DESC = `${INTRO} 형사, 민사, 가사 사건을 맡습니다. 경력, 학력, 사무실 위치와 상담 방법을 안내합니다.`;
 
 const NOW = ['법률사무소 강물 대표변호사', '대법원 국선변호인', '경기도 고문변호사', '동국대학교 법과대학 민사소송법 대우교수', '서울남대문경찰서 정보공개자문위원'];
-const BEFORE = ['법무법인 동감 변호사', '법무법인 부유 변호사'];
 const SCHOOL = [['동국대학교', '법학과 졸업'], ['전남대학교 법학전문대학원', '졸업']];
 const LICENSE = '제11회 변호사시험 합격(2022년)';
 const CLIENTS = ['주식회사 결이다른사람들', '주식회사 광성', '주식회사 헤센화인'];
@@ -77,7 +76,6 @@ const CSS = `
 export function lawyerPage(cases, columns, ctx) {
   const { SITE, KAKAO, NAVER_BOOKING, TEL, esc, shell } = ctx;
   const url = `${SITE}/lawyer/`;
-  const occupation = (when) => (name) => ({ '@type': 'Role', roleName: when, hasOccupation: { '@type': 'Occupation', name } });
   const person = {
     '@type': 'Person',
     '@id': `${SITE}/#hyein-lee`,
@@ -98,7 +96,7 @@ export function lawyerPage(cases, columns, ctx) {
       telephone: '+82-10-7419-6670',
       address: { '@type': 'PostalAddress', streetAddress: '광교중앙로266번길 22, 4층', addressLocality: '수원시 영통구', addressRegion: '경기도', addressCountry: 'KR' },
     },
-    hasOccupation: [...NOW.map(occupation('현재')), ...BEFORE.map(occupation('이전'))],
+    hasOccupation: NOW.map((name) => ({ '@type': 'Role', roleName: '현재', hasOccupation: { '@type': 'Occupation', name } })),
     alumniOf: SCHOOL.map(([name]) => ({ '@type': 'CollegeOrUniversity', name })),
     hasCredential: { '@type': 'EducationalOccupationalCredential', name: LICENSE },
   };
@@ -145,10 +143,7 @@ export function lawyerPage(cases, columns, ctx) {
   </section>
   <section class="p-sec">
     <h2>경력</h2>
-    <h3>현재</h3>
-    ${list(NOW)}
-    <h3>이전</h3>
-    ${list(BEFORE)}
+    ${list(NOW.map((t) => `現 ${t}`))}
   </section>
   <section class="p-sec">
     <h2>학력과 자격</h2>
